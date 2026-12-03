@@ -155,7 +155,7 @@ export const OverviewTab: React.FC = () => {
             style={{
               background: assuranceReport && assuranceReport.summary.leaks === 0
                 ? 'rgba(16, 185, 129, 0.15)'
-                : 'rgba(79, 104, 245, 0.15)',
+                : 'rgba(6, 182, 212, 0.15)',
               color: assuranceReport && assuranceReport.summary.leaks === 0
                 ? 'var(--status-ready)'
                 : 'var(--accent-primary)',

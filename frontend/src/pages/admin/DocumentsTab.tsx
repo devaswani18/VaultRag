@@ -18,6 +18,7 @@ import {
   FileWarning,
   Key,
 } from 'lucide-react'
+import { formatTimestamp } from '../../utils/format'
 
 export const DocumentsTab: React.FC = () => {
   const [documents, setDocuments] = useState<DocumentRecord[]>([])
@@ -251,7 +252,7 @@ export const DocumentsTab: React.FC = () => {
                     <td>{renderInjectionBadge(doc)}</td>
                     <td>{((doc.size_bytes || 0) / 1024).toFixed(1)} KB</td>
                     <td style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                      {doc.created_at ? new Date(doc.created_at).toLocaleDateString() : '—'}
+                      {formatTimestamp(doc.created_at, '—')}
                     </td>
                     <td>
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>

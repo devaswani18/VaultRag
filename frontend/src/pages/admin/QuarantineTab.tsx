@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { QuarantinedDocument, getQuarantine } from '../../api/client'
+import { formatTimestamp } from '../../utils/format'
 import { FileWarning, AlertCircle, ShieldCheck, Tag } from 'lucide-react'
 
 export const QuarantineTab: React.FC = () => {
@@ -117,7 +118,7 @@ export const QuarantineTab: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.6rem', borderTop: '1px solid var(--border-color)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  <span>Created: {item.created_at ? new Date(item.created_at).toLocaleDateString() : '—'}</span>
+                  <span>Created: {formatTimestamp(item.created_at, '—')}</span>
                   <span>Injection detections: High({injection.high ?? 0}), Med({injection.medium ?? 0})</span>
                 </div>
               </div>

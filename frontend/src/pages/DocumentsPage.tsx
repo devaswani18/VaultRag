@@ -315,15 +315,58 @@ export const DocumentsPage: React.FC = () => {
   return (
     <div className="documents-page">
       <div className="page-title-row">
-        <h1>Tenant Documents</h1>
+        <div>
+          <h1>Tenant Documents</h1>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: '0.25rem' }}>
+            Upload, scope access permissions, and verify cryptographic ingestion status across your vault
+          </p>
+        </div>
         <button
           onClick={loadDocuments}
           disabled={isLoadingDocs}
-          className="btn-logout"
+          className="btn-secondary"
           data-testid="btn-refresh-docs"
         >
           {isLoadingDocs ? 'Refreshing...' : 'Refresh List'}
         </button>
+      </div>
+
+      {/* Vault Summary Strip */}
+      <div className="kpi-grid" style={{ marginBottom: '1.5rem' }}>
+        <div className="kpi-card">
+          <div className="kpi-header">
+            <span>Total Vault Files</span>
+            <FileText size={16} color="var(--accent-primary)" />
+          </div>
+          <div className="kpi-value">{documents.length}</div>
+          <div className="kpi-subtext">Visible under your tenant ACL</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-header">
+            <span>Ready for Search</span>
+            <CheckCircle2 size={16} color="var(--success)" />
+          </div>
+          <div className="kpi-value">{documents.filter((d) => d.status === 'READY').length}</div>
+          <div className="kpi-subtext">Indexed in isolated vector store</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-header">
+            <span>In Pipeline</span>
+            <Clock size={16} color="var(--status-processing)" />
+          </div>
+          <div className="kpi-value">
+            {documents.filter((d) => d.status === 'PROCESSING' || d.status === 'PENDING_UPLOAD').length}
+          </div>
+          <div className="kpi-subtext">Parsing, screening &amp; embedding</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-header">
+            <span>Quarantined</span>
+            <ShieldAlert size={16} color="var(--status-quarantined)" />
+          </div>
+          <div className="kpi-value">{documents.filter((d) => d.status === 'QUARANTINED').length}</div>
+          <div className="kpi-subtext">Blocked by injection firewall</div>
+        </div>
       </div>
 
       {fetchError && (

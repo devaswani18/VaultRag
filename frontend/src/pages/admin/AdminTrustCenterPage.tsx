@@ -58,8 +58,8 @@ export const AdminTrustCenterPage: React.FC = () => {
       <div className="trust-center-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <div className="brand-icon" style={{ background: 'var(--accent-primary)', color: '#fff', borderRadius: 8, padding: 6, display: 'flex' }}>
-              <ShieldCheck size={22} />
+            <div className="brand-icon" style={{ width: 36, height: 36 }}>
+              <ShieldCheck size={20} />
             </div>
             <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700 }}>
               Trust Center & Governance

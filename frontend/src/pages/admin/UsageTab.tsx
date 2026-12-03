@@ -112,7 +112,7 @@ export const UsageTab: React.FC = () => {
               <span>Queries</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--success)', display: 'inline-block' }} />
+              <span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--accent-secondary)', display: 'inline-block' }} />
               <span>Cache Hits</span>
             </div>
           </div>
@@ -191,7 +191,7 @@ export const UsageTab: React.FC = () => {
                         y={chartPaddingTop}
                         width={totalBarWidth + 6}
                         height={usableHeight}
-                        fill="rgba(99, 102, 241, 0.1)"
+                        fill="rgba(16, 185, 129, 0.12)"
                         rx="4"
                       />
                     )}
@@ -212,7 +212,7 @@ export const UsageTab: React.FC = () => {
                       y={hY}
                       width={8}
                       height={Math.max(2, hHeight)}
-                      fill="var(--success)"
+                      fill="var(--accent-secondary)"
                       rx="2"
                     />
 

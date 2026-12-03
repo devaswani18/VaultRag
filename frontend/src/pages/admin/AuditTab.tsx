@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Anchor,
 } from 'lucide-react'
+import { formatTimestamp } from '../../utils/format'
 
 export const AuditTab: React.FC = () => {
   const [records, setRecords] = useState<AuditRecord[]>([])
@@ -259,7 +260,7 @@ export const AuditTab: React.FC = () => {
                 <tr key={r.seq} data-testid={`audit-row-${r.seq}`}>
                   <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>#{r.seq}</td>
                   <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                    {r.ts ? new Date(r.ts).toLocaleString() : '—'}
+                    {formatTimestamp(r.ts, '—')}
                   </td>
                   <td>
                     <span style={{ fontSize: '0.85rem', fontFamily: 'monospace' }}>{r.actor}</span>

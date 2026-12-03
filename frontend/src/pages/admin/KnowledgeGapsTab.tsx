@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { KnowledgeGapCluster, getKnowledgeGaps } from '../../api/client'
 import { HelpCircle, AlertCircle, Calendar, Hash, Tag, Layers } from 'lucide-react'
+import { formatTimestamp } from '../../utils/format'
 
 export const KnowledgeGapsTab: React.FC = () => {
   const [clusters, setClusters] = useState<KnowledgeGapCluster[]>([])
@@ -88,7 +89,7 @@ export const KnowledgeGapsTab: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.35rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                       <Calendar size={12} />
                       <span>
-                        First seen: {c.first_seen ? new Date(c.first_seen).toLocaleDateString() : '—'} | Last seen: {c.last_seen ? new Date(c.last_seen).toLocaleDateString() : '—'}
+                        First seen: {formatTimestamp(c.first_seen, '—')} | Last seen: {formatTimestamp(c.last_seen, '—')}
                       </span>
                     </div>
                   </div>
