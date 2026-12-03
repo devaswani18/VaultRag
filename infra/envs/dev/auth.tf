@@ -53,9 +53,10 @@ resource "aws_cognito_user_pool" "users" {
     }
   }
 
-  # Custom branded HTML emails (verification, resend, forgot password, invites)
+  # Custom branded HTML emails + automatic employee role assignment on confirmation
   lambda_config {
-    custom_message = aws_lambda_function.cognito_email.arn
+    custom_message    = aws_lambda_function.cognito_email.arn
+    post_confirmation = aws_lambda_function.post_confirmation.arn
   }
 }
 
@@ -133,6 +134,101 @@ resource "aws_lambda_permission" "cognito_custom_message" {
   statement_id  = "AllowCognitoCustomMessageInvoke"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.cognito_email.function_name
+  principal     = "cognito-idp.amazonaws.com"
+  source_arn    = aws_cognito_user_pool.users.arn
+}
+
+# ------------------------------------------------------------------------------
+# Cognito PostConfirmation Lambda Trigger (Assign Default Role & Tenant)
+# ------------------------------------------------------------------------------
+resource "aws_cloudwatch_log_group" "lambda_post_confirmation" {
+  name              = "/aws/lambda/${local.name_prefix}-post-confirmation"
+  retention_in_days = 7
+}
+
+resource "aws_iam_role" "lambda_post_confirmation" {
+  name = "${local.name_prefix}-post-confirmation-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "lambda.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "lambda_post_confirmation" {
+  name = "${local.name_prefix}-post-confirmation-policy"
+  role = aws_iam_role.lambda_post_confirmation.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "CloudWatchLogsAccess"
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogStream",
+          "logs:PutLogEvents"
+        ]
+        Resource = "${aws_cloudwatch_log_group.lambda_post_confirmation.arn}:*"
+      },
+      {
+        Sid    = "CognitoAssignEmployeeGroup"
+        Effect = "Allow"
+        Action = [
+          "cognito-idp:AdminAddUserToGroup"
+        ]
+        Resource = aws_cognito_user_pool.users.arn
+      },
+      {
+        Sid    = "DynamoDBTenantProvisioning"
+        Effect = "Allow"
+        Action = [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
+        ]
+        Resource = aws_dynamodb_table.tenants.arn
+      }
+    ]
+  })
+}
+
+resource "aws_lambda_function" "post_confirmation" {
+  function_name                  = "${local.name_prefix}-post-confirmation"
+  role                           = aws_iam_role.lambda_post_confirmation.arn
+  runtime                        = "python3.12"
+  architectures                  = ["arm64"]
+  memory_size                    = 256
+  timeout                        = 10
+  handler                        = "vaultrag.auth.post_confirmation.handler"
+  s3_bucket                      = aws_s3_bucket.artifacts.id
+  s3_key                         = aws_s3_object.lambda_zip.key
+  source_code_hash               = filebase64sha256(var.lambda_zip_path)
+  reserved_concurrent_executions = var.lambda_reserved_concurrency
+
+  environment {
+    variables = {
+      ENV           = var.env
+      TENANTS_TABLE = aws_dynamodb_table.tenants.name
+    }
+  }
+
+  depends_on = [
+    aws_cloudwatch_log_group.lambda_post_confirmation,
+  ]
+}
+
+resource "aws_lambda_permission" "cognito_post_confirmation" {
+  statement_id  = "AllowCognitoPostConfirmationInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.post_confirmation.function_name
   principal     = "cognito-idp.amazonaws.com"
   source_arn    = aws_cognito_user_pool.users.arn
 }
