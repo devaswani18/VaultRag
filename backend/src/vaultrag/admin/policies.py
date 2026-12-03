@@ -30,6 +30,9 @@ ALLOWED_SETTINGS_KEYS = frozenset(
         "cache_enabled",
         "retain_original_files",
         "llm_judge_enabled",
+        "hybrid_search_enabled",
+        "ocr_enabled",
+        "multilingual_enabled",
         "chat_history_days",
     }
 )
@@ -124,6 +127,27 @@ def _validate_patch_payload(body: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(val, bool):
             raise ValidationFailed("llm_judge_enabled must be a boolean")
         cleaned["llm_judge_enabled"] = val
+
+    # 8b. hybrid_search_enabled
+    if "hybrid_search_enabled" in body:
+        val = body["hybrid_search_enabled"]
+        if not isinstance(val, bool):
+            raise ValidationFailed("hybrid_search_enabled must be a boolean")
+        cleaned["hybrid_search_enabled"] = val
+
+    # 8c. ocr_enabled
+    if "ocr_enabled" in body:
+        val = body["ocr_enabled"]
+        if not isinstance(val, bool):
+            raise ValidationFailed("ocr_enabled must be a boolean")
+        cleaned["ocr_enabled"] = val
+
+    # 8d. multilingual_enabled
+    if "multilingual_enabled" in body:
+        val = body["multilingual_enabled"]
+        if not isinstance(val, bool):
+            raise ValidationFailed("multilingual_enabled must be a boolean")
+        cleaned["multilingual_enabled"] = val
 
     # 9. chat_history_days (int 0..30)
     if "chat_history_days" in body:

@@ -118,6 +118,29 @@ describe('DocumentsPage Component', () => {
     vi.useRealTimers()
   })
 
+  it('accepts scanned image upload and renders OCR badge for OCR-processed documents', async () => {
+    vi.mocked(apiClient.listDocuments).mockResolvedValueOnce([
+      {
+        id: 'doc-ocr',
+        filename: 'scanned_form.png',
+        status: 'READY',
+        size_bytes: 5120,
+        chunk_count: 3,
+        created_at: '2026-10-01T12:10:00Z',
+        ocr_used: true,
+        ocr_pages: 1,
+      },
+    ])
+
+    render(<DocumentsPage />)
+
+    expect(await screen.findByTestId('badge-ocr')).toHaveTextContent('OCR')
+
+    const imgFile = new File(['png-bytes'], 'receipt.png', { type: 'image/png' })
+    fireEvent.change(screen.getByTestId('file-input'), { target: { files: [imgFile] } })
+    expect(await screen.findByTestId('selected-file-name')).toHaveTextContent('receipt.png')
+  })
+
   it('navigates to /chat with preselected document when Ask about this document is clicked', async () => {
     render(<DocumentsPage />)
 

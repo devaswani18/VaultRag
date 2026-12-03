@@ -6,7 +6,15 @@ import zipfile
 import docx
 from pypdf import PdfReader
 
+from vaultrag.clients import gemini as gemini_client
 from vaultrag.errors import ValidationFailed
+
+IMAGE_MIME_TYPES: dict[str, str] = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "webp": "image/webp",
+}
 
 
 def _parse_pdf(data: bytes) -> list[tuple[int, str]]:
@@ -97,6 +105,59 @@ def _parse_text(data: bytes) -> list[tuple[int, str]]:
     return [(1, text)]
 
 
+def _validate_image_magic(data: bytes, clean_ext: str) -> str:
+    """Validate image magic bytes and return canonical MIME type."""
+    if clean_ext == "png":
+        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValidationFailed("Invalid PNG image: missing PNG header signature")
+        return "image/png"
+    if clean_ext in ("jpg", "jpeg"):
+        if not data.startswith(b"\xff\xd8\xff"):
+            raise ValidationFailed("Invalid JPEG image: missing JPEG header signature")
+        return "image/jpeg"
+    if clean_ext == "webp":
+        if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+            raise ValidationFailed("Invalid WebP image: missing RIFF/WEBP header signature")
+        return "image/webp"
+    raise ValidationFailed(f"Unsupported image extension: {clean_ext}")
+
+
+def parse_document_with_ocr(
+    data: bytes,
+    ext: str,
+    *,
+    allow_ocr: bool = True,
+) -> tuple[list[tuple[int, str]], bool]:
+    """Parse document bytes into ((page, text) tuples, ocr_used).
+
+    Falls back to Gemini Vision OCR for scanned PDFs with <20 embedded chars
+    and parses image uploads directly via Vision OCR when ``allow_ocr=True``.
+    """
+    clean_ext = ext.lower().lstrip(".")
+    if clean_ext in IMAGE_MIME_TYPES:
+        mime_type = _validate_image_magic(data, clean_ext)
+        if not allow_ocr:
+            raise ValidationFailed("Vision OCR is disabled by tenant security policy")
+        pages = gemini_client.ocr_extract_pages(data, mime_type=mime_type)
+        return pages, True
+
+    if clean_ext == "pdf":
+        pages = _parse_pdf(data)
+        total_len = sum(len(text.strip()) for _, text in pages)
+        if total_len < 20 and allow_ocr:
+            ocr_pages = gemini_client.ocr_extract_pages(data, mime_type="application/pdf")
+            if sum(len(text.strip()) for _, text in ocr_pages) >= 20:
+                return ocr_pages, True
+        return pages, False
+
+    if clean_ext == "docx":
+        return _parse_docx(data), False
+    if clean_ext in ("txt", "md"):
+        return _parse_text(data), False
+
+    raise ValidationFailed(f"Unsupported document extension: {clean_ext}")
+
+
 def parse_document(data: bytes, ext: str) -> list[tuple[int, str]]:
     """Parse document bytes into a list of (page_number, text) tuples based on extension."""
     clean_ext = ext.lower().lstrip(".")
@@ -106,5 +167,8 @@ def parse_document(data: bytes, ext: str) -> list[tuple[int, str]]:
         return _parse_docx(data)
     elif clean_ext in ("txt", "md"):
         return _parse_text(data)
+    elif clean_ext in IMAGE_MIME_TYPES:
+        pages, _ = parse_document_with_ocr(data, clean_ext, allow_ocr=True)
+        return pages
     else:
         raise ValidationFailed(f"Unsupported document extension: {clean_ext}")

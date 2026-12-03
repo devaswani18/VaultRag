@@ -23,6 +23,9 @@ DEFAULT_TENANT_SETTINGS: dict[str, Any] = {
     "cache_enabled": True,
     "retain_original_files": True,
     "llm_judge_enabled": False,
+    "hybrid_search_enabled": True,
+    "ocr_enabled": True,
+    "multilingual_enabled": True,
     "chat_history_days": 7,
     "settings_version": 1,
 }

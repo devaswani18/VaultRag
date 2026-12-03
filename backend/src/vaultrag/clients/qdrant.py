@@ -125,6 +125,20 @@ def ensure_collection(collection_name: str | None = None) -> None:
                 field_schema=models.PayloadSchemaType.KEYWORD,
             )
 
+    # 3. Full-text index on chunk text for hybrid BM25 / keyword search
+    with contextlib.suppress(Exception):
+        client.create_payload_index(
+            collection_name=target_collection,
+            field_name="text",
+            field_schema=models.TextIndexParams(
+                type="text",
+                tokenizer=models.TokenizerType.WORD,
+                min_token_len=2,
+                max_token_len=40,
+                lowercase=True,
+            ),
+        )
+
 
 def upsert_chunks(
     points: Sequence[models.PointStruct],
@@ -182,6 +196,62 @@ def search(
         score_threshold=score_threshold,
         with_payload=True,
     )
+
+
+def keyword_search(
+    keywords: list[str],
+    query_filter: models.Filter | dict[str, Any],
+    limit: int = 20,
+    collection_name: str | None = None,
+) -> list[models.ScoredPoint]:
+    """Full-text keyword search via Qdrant scroll with mandatory tenant-scoped filter."""
+    assert_tenant_scoped(query_filter)
+    clean_keywords = [kw.strip() for kw in keywords if kw and kw.strip()]
+    if not clean_keywords:
+        return []
+
+    client = get_client()
+    settings = get_settings()
+    target_collection = collection_name or settings.qdrant_collection
+
+    text_should: list[Any] = [
+        models.FieldCondition(key="text", match=models.MatchText(text=kw))
+        for kw in clean_keywords[:8]
+    ]
+
+    if isinstance(query_filter, dict):
+        combined_filter: Any = {
+            "must": [
+                query_filter,
+                {"should": [{"key": "text", "match": {"text": kw}} for kw in clean_keywords[:8]]},
+            ]
+        }
+    else:
+        combined_filter = models.Filter(
+            must=[
+                query_filter,
+                models.Filter(should=text_should),
+            ]
+        )
+
+    assert_tenant_scoped(combined_filter)
+    records, _ = client.scroll(
+        collection_name=target_collection,
+        scroll_filter=combined_filter,
+        limit=limit,
+        with_payload=True,
+        with_vectors=False,
+    )
+    return [
+        models.ScoredPoint(
+            id=rec.id,
+            version=0,
+            score=0.0,
+            payload=rec.payload,
+            vector=None,
+        )
+        for rec in records
+    ]
 
 
 def delete_by_filter(

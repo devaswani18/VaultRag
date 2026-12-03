@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import json
 import logging
 import math
 import random
+import re
 import threading
 import time
 from typing import Any
@@ -294,3 +296,95 @@ def generate_json(
         output_tokens=output_tokens,
         model=model,
     )
+
+
+_OCR_SYSTEM_PROMPT = (
+    "You are a high-precision OCR document transcription engine. "
+    "Transcribe ALL visible printed and handwritten text from the provided image or PDF, "
+    "preserving headings, bullet lists, tables (as clean pipe-delimited rows), and any "
+    "non-English scripts such as Hindi Devanagari verbatim. Do NOT summarize or omit data. "
+    "Return strictly a JSON object with schema: "
+    '{"pages": [{"page": 1, "text": "<transcribed text>"}]}'
+)
+
+
+def _parse_ocr_payload(raw_text: str) -> list[tuple[int, str]]:
+    """Parse structured JSON OCR response, falling back to plain text on non-JSON replies."""
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip(), flags=re.MULTILINE).strip()
+    if not cleaned:
+        return []
+    try:
+        data = json.loads(cleaned)
+        if isinstance(data, dict) and isinstance(data.get("pages"), list):
+            pages: list[tuple[int, str]] = []
+            for idx, item in enumerate(data["pages"], start=1):
+                if not isinstance(item, dict):
+                    continue
+                page_no = int(item.get("page") or idx)
+                text = str(item.get("text") or "").strip()
+                if text:
+                    pages.append((page_no, text))
+            if pages:
+                return pages
+        if isinstance(data, dict) and isinstance(data.get("text"), str):
+            text = data["text"].strip()
+            return [(1, text)] if text else []
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    return [(1, cleaned)]
+
+
+def ocr_extract_pages(data: bytes, mime_type: str) -> list[tuple[int, str]]:
+    """Extract text page-by-page from a scanned PDF or image using Gemini multimodal Vision OCR."""
+    if not data:
+        return []
+
+    settings = get_settings()
+    client = get_client()
+    model = settings.generation_model
+
+    part = types.Part.from_bytes(data=data, mime_type=mime_type)
+    prompt = (
+        "Transcribe all readable text from every page of this file in order. "
+        "Respond strictly with JSON."
+    )
+    config = types.GenerateContentConfig(
+        system_instruction=_OCR_SYSTEM_PROMPT,
+        temperature=0.1,
+        response_mime_type="application/json",
+        max_output_tokens=4096,
+        http_options=types.HttpOptions(timeout=60000),
+    )
+
+    start_time = time.monotonic()
+
+    def _do_ocr() -> types.GenerateContentResponse:
+        return client.models.generate_content(
+            model=model,
+            contents=[part, prompt],
+            config=config,
+        )
+
+    response: types.GenerateContentResponse = _call_with_retry(_do_ocr, "ocr_extract_pages")
+    latency_ms = int((time.monotonic() - start_time) * 1000)
+    raw_text = response.text or ""
+    pages = _parse_ocr_payload(raw_text)
+
+    input_tokens = 0
+    output_tokens = 0
+    if response.usage_metadata:
+        input_tokens = response.usage_metadata.prompt_token_count or 0
+        output_tokens = response.usage_metadata.candidates_token_count or 0
+
+    log_event(
+        "gemini_ocr",
+        model=model,
+        mime_type=mime_type,
+        input_bytes=len(data),
+        extracted_pages=len(pages),
+        extracted_chars=sum(len(t) for _, t in pages),
+        latency_ms=latency_ms,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+    )
+    return pages

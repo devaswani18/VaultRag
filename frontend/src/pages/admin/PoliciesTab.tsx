@@ -19,6 +19,9 @@ export const PoliciesTab: React.FC = () => {
     cache_enabled: true,
     retain_original_files: true,
     llm_judge_enabled: false,
+    hybrid_search_enabled: true,
+    ocr_enabled: true,
+    multilingual_enabled: true,
     chat_history_days: 7,
   })
 
@@ -127,6 +130,9 @@ export const PoliciesTab: React.FC = () => {
         cache_enabled: Boolean(policies.cache_enabled),
         retain_original_files: Boolean(policies.retain_original_files),
         llm_judge_enabled: Boolean(policies.llm_judge_enabled),
+        hybrid_search_enabled: Boolean(policies.hybrid_search_enabled ?? true),
+        ocr_enabled: Boolean(policies.ocr_enabled ?? true),
+        multilingual_enabled: Boolean(policies.multilingual_enabled ?? true),
         chat_history_days: Number(policies.chat_history_days ?? 7),
       }
 
@@ -406,6 +412,61 @@ export const PoliciesTab: React.FC = () => {
               Employ secondary LLM evaluation for ambiguous claims and deep faithfulness verification.
             </span>
           </div>
+
+          {/* 9. hybrid_search_enabled */}
+          <div className="toggle-card">
+            <label className="toggle-label" htmlFor="toggle-hybrid-search">
+              <input
+                id="toggle-hybrid-search"
+                type="checkbox"
+                checked={policies.hybrid_search_enabled ?? true}
+                onChange={(e) =>
+                  setPolicies({ ...policies, hybrid_search_enabled: e.target.checked })
+                }
+                data-testid="toggle-hybrid-search"
+              />
+              <span className="toggle-title">Enable Hybrid Search (Vector + BM25)</span>
+            </label>
+            <span className="form-help-text">
+              Combine semantic vector search with exact keyword BM25 matching via Reciprocal Rank Fusion.
+            </span>
+          </div>
+
+          {/* 10. ocr_enabled */}
+          <div className="toggle-card">
+            <label className="toggle-label" htmlFor="toggle-ocr-enabled">
+              <input
+                id="toggle-ocr-enabled"
+                type="checkbox"
+                checked={policies.ocr_enabled ?? true}
+                onChange={(e) => setPolicies({ ...policies, ocr_enabled: e.target.checked })}
+                data-testid="toggle-ocr-enabled"
+              />
+              <span className="toggle-title">Enable Gemini Vision OCR</span>
+            </label>
+            <span className="form-help-text">
+              Automatically extract text from scanned PDFs and uploaded document photos before security checks.
+            </span>
+          </div>
+
+          {/* 11. multilingual_enabled */}
+          <div className="toggle-card">
+            <label className="toggle-label" htmlFor="toggle-multilingual-enabled">
+              <input
+                id="toggle-multilingual-enabled"
+                type="checkbox"
+                checked={policies.multilingual_enabled ?? true}
+                onChange={(e) =>
+                  setPolicies({ ...policies, multilingual_enabled: e.target.checked })
+                }
+                data-testid="toggle-multilingual-enabled"
+              />
+              <span className="toggle-title">Enable Multilingual Hindi &amp; Hinglish RAG</span>
+            </label>
+            <span className="form-help-text">
+              Allow Hindi (Devanagari &amp; Hinglish) queries with cross-lingual retrieval and Hindi answers.
+            </span>
+          </div>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
@@ -462,6 +523,9 @@ export const PoliciesTab: React.FC = () => {
               <div><strong>Min Faithfulness:</strong> {policies.min_faithfulness}</div>
               <div><strong>Daily Quota:</strong> {policies.daily_query_quota} queries</div>
               <div><strong>Chat History Retention:</strong> {policies.chat_history_days ?? 7} days</div>
+              <div><strong>Hybrid Search:</strong> {(policies.hybrid_search_enabled ?? true) ? 'Enabled' : 'Disabled'}</div>
+              <div><strong>Vision OCR:</strong> {(policies.ocr_enabled ?? true) ? 'Enabled' : 'Disabled'}</div>
+              <div><strong>Multilingual Hindi:</strong> {(policies.multilingual_enabled ?? true) ? 'Enabled' : 'Disabled'}</div>
               <div><strong>LLM Judge:</strong> {policies.llm_judge_enabled ? 'Enabled' : 'Disabled'}</div>
             </div>
 

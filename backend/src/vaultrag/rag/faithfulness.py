@@ -21,6 +21,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from vaultrag.rag.hybrid import STOPWORDS as HYBRID_STOPWORDS
+from vaultrag.rag.language import contains_devanagari, normalize_devanagari_digits
 from vaultrag.rag.retrieve import RetrievedChunk
 
 logger = logging.getLogger(__name__)
@@ -204,7 +206,7 @@ STOPWORDS = frozenset(
     }
 )
 
-TOKEN_RE = re.compile(r"\b[a-zA-Z0-9_-]+\b")
+TOKEN_RE = re.compile(r"[\u0900-\u097F]+|\b[a-zA-Z0-9_-]+\b", re.UNICODE)
 NUMBER_RE = re.compile(r"\b\d+(?:[.,]\d+)?\b")
 DATE_WORDS_RE = re.compile(
     r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december|"
@@ -270,19 +272,20 @@ class GeminiLLMJudge:
 
 
 def _extract_content_tokens(text: str) -> list[str]:
-    """Tokenize text and strip common English stopwords."""
+    """Tokenize text (English + Devanagari) and strip common stopwords."""
     tokens = TOKEN_RE.findall(text.lower())
-    return [t for t in tokens if t not in STOPWORDS]
+    return [t for t in tokens if t not in STOPWORDS and t not in HYBRID_STOPWORDS]
 
 
 def _extract_numeric_and_dates(text: str) -> set[str]:
-    """Extract numbers and date identifiers from text."""
+    """Extract numbers (with Devanagari ०-९ normalized) and date identifiers from text."""
+    normalized = normalize_devanagari_digits(text)
     entities: set[str] = set()
-    for m in NUMBER_RE.finditer(text):
+    for m in NUMBER_RE.finditer(normalized):
         entities.add(m.group(0).lower())
-    for m in DATE_WORDS_RE.finditer(text):
+    for m in DATE_WORDS_RE.finditer(normalized):
         entities.add(m.group(0).lower())
-    for m in DATE_FORMAT_RE.finditer(text):
+    for m in DATE_FORMAT_RE.finditer(normalized):
         entities.add(m.group(0).lower())
     return entities
 
@@ -327,12 +330,23 @@ def check(
 
         # Context text from valid citations
         cited_text = " ".join(chunk_map[cid] for cid in valid_citations)
-        cited_text_lower = cited_text.lower()
+        cited_text_lower = normalize_devanagari_digits(cited_text).lower()
         cited_token_set = set(TOKEN_RE.findall(cited_text_lower))
 
-        # Rule (c): lexical support: fraction of content tokens present in cited chunk text >= 0.5
+        # Rule (c): lexical support (or cross-lingual semantic verification across scripts)
+        is_cross_lingual = bool(
+            valid_citations and contains_devanagari(text) != contains_devanagari(cited_text)
+        )
         content_tokens = _extract_content_tokens(text)
-        if content_tokens:
+        if is_cross_lingual:
+            cross_evaluator = judge or GeminiLLMJudge()
+            try:
+                if not cross_evaluator.evaluate(text, cited_text):
+                    reasons.append("cross_lingual_unsupported")
+            except Exception:
+                logger.debug("Cross-lingual faithfulness verification failed on segment %d", idx)
+                reasons.append("insufficient_lexical_support")
+        elif content_tokens:
             matching_tokens = [t for t in content_tokens if t in cited_token_set]
             overlap = len(matching_tokens) / len(content_tokens)
             if overlap < 0.5:

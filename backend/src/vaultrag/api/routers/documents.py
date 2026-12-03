@@ -29,6 +29,10 @@ ALLOWED_CONTENT_TYPES: dict[str, set[str]] = {
     },
     "txt": {"text/plain"},
     "md": {"text/markdown", "text/plain", "text/x-markdown"},
+    "png": {"image/png"},
+    "jpg": {"image/jpeg", "image/jpg"},
+    "jpeg": {"image/jpeg", "image/jpg"},
+    "webp": {"image/webp"},
 }
 
 
@@ -79,7 +83,8 @@ async def create_document(
     ext = Path(sanitized_filename).suffix.lstrip(".").lower()
     if not ext or ext not in ALLOWED_CONTENT_TYPES:
         raise ValidationFailed(
-            f"Unsupported file extension '.{ext}'. Supported extensions: pdf, docx, txt, md"
+            f"Unsupported file extension '.{ext}'. Supported extensions: "
+            "pdf, docx, txt, md, png, jpg, jpeg, webp"
         )
 
     # 3. Validate content-type against extension
@@ -196,6 +201,8 @@ async def list_documents(
             "pii_summary": d.get("pii_summary", {}),
             "injection_summary": d.get("injection_summary", {}),
             "quarantine_report": d.get("quarantine_report", []),
+            "ocr_used": bool(d.get("ocr_used", False)),
+            "ocr_pages": int(d.get("ocr_pages", 0)),
         }
         for d in items
         if can_view(ctx, d)
@@ -227,6 +234,8 @@ async def get_document(
         "allowed_roles": doc.get("allowed_roles", []),
         "allowed_users": doc.get("allowed_users", []),
         "owner_user_id": doc.get("owner_user_id", ""),
+        "ocr_used": bool(doc.get("ocr_used", False)),
+        "ocr_pages": int(doc.get("ocr_pages", 0)),
     }
 
 

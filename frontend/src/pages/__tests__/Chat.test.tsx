@@ -341,4 +341,77 @@ describe('ChatPage Component', () => {
     // Scope note displayed in answer
     expect(await screen.findByTestId('message-scope-text')).toHaveTextContent('Answered from: special_report.pdf')
   })
+
+  it('allows switching retrieval strategy to keyword or semantic mode', async () => {
+    vi.mocked(apiClient.query).mockResolvedValueOnce({
+      answer: 'Directive POL-2026 applies.',
+      sources: [
+        {
+          doc_id: 'doc-1',
+          filename: 'bulletin.pdf',
+          chunk_id: 'c-kw',
+          page: 2,
+          score: 0.88,
+          snippet: 'Directive POL-2026 exact rule.',
+          match_type: 'keyword',
+        },
+      ],
+      search_mode: 'keyword',
+      trust: { score: 0.95, grounded: true, abstained: false, partial: false, reasons: [] },
+    })
+
+    renderChatPage()
+
+    const modeSelect = screen.getByTestId('select-search-mode')
+    fireEvent.change(modeSelect, { target: { value: 'keyword' } })
+
+    fireEvent.change(screen.getByTestId('input-chat-question'), { target: { value: 'POL-2026?' } })
+    fireEvent.click(screen.getByTestId('btn-chat-send'))
+
+    await waitFor(() => {
+      expect(apiClient.query).toHaveBeenCalledWith('POL-2026?', 5, undefined, undefined, 'keyword')
+    })
+
+    expect(await screen.findByTestId('source-match-type')).toHaveTextContent('keyword')
+  })
+
+  it('allows selecting Hindi language mode and renders language badge', async () => {
+    vi.mocked(apiClient.query).mockResolvedValueOnce({
+      answer: 'कर्मचारियों को प्रति वर्ष 20 दिन की छुट्टी मिलती है।',
+      sources: [
+        {
+          doc_id: 'doc-1',
+          filename: 'leave_policy.txt',
+          chunk_id: 'c-1',
+          page: 1,
+          score: 0.91,
+          snippet: 'Employees receive 20 days annual leave.',
+          match_type: 'hybrid',
+        },
+      ],
+      language: 'hi',
+      trust: { score: 0.92, grounded: true, abstained: false, partial: false, reasons: [] },
+    })
+
+    renderChatPage()
+
+    fireEvent.change(screen.getByTestId('select-language'), { target: { value: 'hi' } })
+    fireEvent.change(screen.getByTestId('input-chat-question'), {
+      target: { value: 'छुट्टी नीति क्या है?' },
+    })
+    fireEvent.click(screen.getByTestId('btn-chat-send'))
+
+    await waitFor(() => {
+      expect(apiClient.query).toHaveBeenCalledWith(
+        'छुट्टी नीति क्या है?',
+        5,
+        undefined,
+        undefined,
+        undefined,
+        'hi'
+      )
+    })
+
+    expect(await screen.findByTestId('message-language-badge')).toHaveTextContent('हिन्दी')
+  })
 })

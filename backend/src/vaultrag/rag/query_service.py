@@ -21,6 +21,13 @@ from vaultrag.context import RequestContext
 from vaultrag.errors import QuotaExceeded, ValidationFailed
 from vaultrag.rag.faithfulness import check as check_faithfulness
 from vaultrag.rag.generate import answer as generate_answer
+from vaultrag.rag.hybrid import normalize_search_mode
+from vaultrag.rag.language import (
+    detect_language,
+    get_abstain_message,
+    resolve_response_language,
+    translate_query_to_english,
+)
 from vaultrag.rag.output_guard import check_output
 from vaultrag.rag.retrieve import RetrievedChunk, retrieve
 from vaultrag.rag.semantic_cache import lookup as cache_lookup
@@ -114,6 +121,7 @@ def _format_sources(
                 "page": chunk.page,
                 "score": round(chunk.score, 4),
                 "snippet": clean_snippet,
+                "match_type": getattr(chunk, "match_type", "semantic"),
             }
         )
 
@@ -135,6 +143,7 @@ def _format_sources(
                     "page": chunk.page,
                     "score": round(chunk.score, 4),
                     "snippet": clean_snippet,
+                    "match_type": getattr(chunk, "match_type", "semantic"),
                 }
             )
             seen_ids.add(chunk.chunk_id)
@@ -187,6 +196,8 @@ def _finish_and_audit(
         "latency_ms": duration_ms,
         "scoped": is_scoped,
         "n_scope_docs": n_scope_docs,
+        "search_mode": response_dict.get("search_mode", "hybrid"),
+        "language": response_dict.get("language", "en"),
     }
     if is_abstained and reasons:
         audit_details["reason"] = str(reasons[0])
@@ -244,6 +255,8 @@ def execute_query(
     *,
     doc_ids: list[str] | None = None,
     conversation_id: str | None = None,
+    search_mode: str | None = None,
+    language: str | None = None,
     retrieve_fn: Any = None,
     generate_fn: Any = None,
     tenant_repo_cls: Any = None,
@@ -271,6 +284,11 @@ def execute_query(
     min_faithfulness = float(settings.get("min_faithfulness", 0.6))
     daily_query_quota = int(settings.get("daily_query_quota", 200))
     chat_history_days = int(settings.get("chat_history_days", 7))
+    hybrid_enabled = bool(settings.get("hybrid_search_enabled", True))
+    multilingual_enabled = bool(settings.get("multilingual_enabled", True))
+    effective_search_mode = normalize_search_mode(
+        search_mode, default="hybrid" if hybrid_enabled else "semantic"
+    )
 
     # Atomic quota reservation before retrieval/generation
     try:
@@ -306,6 +324,12 @@ def execute_query(
         raise ValidationFailed("Your question appears to contain sensitive identifiers")
 
     clean_question = q_res.text if pii_mode == "redact" else question
+    response_language = resolve_response_language(
+        clean_question,
+        requested_language=language,
+        multilingual_enabled=multilingual_enabled,
+    )
+    abstain_text = get_abstain_message(response_language)
 
     # 2b. Handle conversation history and standalone question rewrite
     active_conversation_id: str | None = None
@@ -345,17 +369,28 @@ def execute_query(
         except Exception as err:
             logger.warning("Error fetching previous messages or rewriting question: %s", err)
 
-    # 3. Embed search_question once for both cache lookup and vector retrieval
+    # 2c. Cross-lingual keyword bridge for Hindi/Hinglish queries
+    lexical_query = search_question
+    bridge_tokens = 0
+    if multilingual_enabled and detect_language(search_question) == "hi":
+        en_bridge, bridge_tokens = translate_query_to_english(search_question)
+        if en_bridge and en_bridge != search_question:
+            lexical_query = f"{search_question} {en_bridge}"
+    total_extra_tokens = rewrite_tokens + bridge_tokens
+
+    # 3. Embed search_question once for cache lookup and retrieval (skip in keyword-only mode)
     cache_enabled = bool(settings.get("cache_enabled", True))
     cache_similarity_threshold = float(settings.get("cache_similarity_threshold", 0.95))
     kb_version = int(tenant_rec.get("kb_version", 1))
 
-    try:
-        vectors = gemini_client.embed_texts([search_question], task_type="RETRIEVAL_QUERY")
-        question_vector = vectors[0] if vectors else None
-    except Exception as e:
-        logger.warning("Failed to embed question: %s", e)
-        question_vector = None
+    question_vector: list[float] | None = None
+    if effective_search_mode != "keyword":
+        try:
+            vectors = gemini_client.embed_texts([search_question], task_type="RETRIEVAL_QUERY")
+            question_vector = vectors[0] if vectors else None
+        except Exception as e:
+            logger.warning("Failed to embed question: %s", e)
+            question_vector = None
 
     # Helper function to append to conversation history before returning
     def _save_history_and_attach_id(response_payload: dict[str, Any]) -> None:
@@ -391,17 +426,24 @@ def execute_query(
             except Exception as hist_err:
                 logger.warning("Failed to append messages to conversation history: %s", hist_err)
 
-    # 4. Semantic Cache Lookup (BEFORE retrieval, bypassed if scoped)
-    if not is_scoped and cache_enabled and question_vector is not None:
+    # 4. Semantic Cache Lookup (BEFORE retrieval, bypassed if scoped or keyword-only)
+    if (
+        not is_scoped
+        and effective_search_mode != "keyword"
+        and cache_enabled
+        and question_vector is not None
+    ):
         cached_resp = cache_lookup(
             ctx,
             question_vector=question_vector,
             kb_version=kb_version,
             similarity_threshold=cache_similarity_threshold,
+            language=response_language,
         )
         if cached_resp is not None:
             logger.info("Semantic cache hit for tenant=%s, user=%s", ctx.tenant_id, ctx.user_id)
             cached_resp["scope"] = scope_data
+            cached_resp.setdefault("language", response_language)
             _save_history_and_attach_id(cached_resp)
             return _finish_and_audit(
                 ctx,
@@ -414,10 +456,10 @@ def execute_query(
                 redacted_question=clean_question,
                 top_score=1.0,
                 min_faithfulness=min_faithfulness,
-                extra_tokens=rewrite_tokens,
+                extra_tokens=total_extra_tokens,
             )
 
-    # 5. Retrieve top_k chunks through ACL-scoped vector retrieval (reusing question_vector)
+    # 5. Retrieve top_k chunks through ACL-scoped hybrid/semantic/keyword retrieval
     try:
         chunks = _retrieve(
             ctx,
@@ -425,12 +467,35 @@ def execute_query(
             top_k=top_k,
             query_vector=question_vector,
             doc_ids=doc_ids,
+            search_mode=effective_search_mode,
+            lexical_query=lexical_query,
         )
     except TypeError:
         try:
-            chunks = _retrieve(ctx, search_question, top_k=top_k, query_vector=question_vector)
+            chunks = _retrieve(
+                ctx,
+                search_question,
+                top_k=top_k,
+                query_vector=question_vector,
+                doc_ids=doc_ids,
+                search_mode=effective_search_mode,
+            )
         except TypeError:
-            chunks = _retrieve(ctx, search_question, top_k=top_k)
+            try:
+                chunks = _retrieve(
+                    ctx,
+                    search_question,
+                    top_k=top_k,
+                    query_vector=question_vector,
+                    doc_ids=doc_ids,
+                )
+            except TypeError:
+                try:
+                    chunks = _retrieve(
+                        ctx, search_question, top_k=top_k, query_vector=question_vector
+                    )
+                except TypeError:
+                    chunks = _retrieve(ctx, search_question, top_k=top_k)
 
     # 6. Retrieval Gate: if no results OR best score < min_retrieval_score, abstain immediately
     best_score = max((c.score for c in chunks), default=0.0)
@@ -443,7 +508,7 @@ def execute_query(
             min_retrieval_score,
         )
         resp = {
-            "answer": _ABSTAIN_ANSWER,
+            "answer": abstain_text,
             "trust": {
                 "score": 0.0,
                 "grounded": False,
@@ -453,6 +518,8 @@ def execute_query(
             },
             "sources": [],
             "scope": scope_data,
+            "search_mode": effective_search_mode,
+            "language": response_language,
             "request_id": ctx.request_id,
             "pii_in_answer": False,
             "injection_attempt": injection_attempt,
@@ -469,11 +536,14 @@ def execute_query(
             redacted_question=clean_question,
             top_score=best_score,
             min_faithfulness=min_faithfulness,
-            extra_tokens=rewrite_tokens,
+            extra_tokens=total_extra_tokens,
         )
 
     # 7. Generate structured answer with canary and XML sandboxing
-    result = _generate(clean_question, chunks)
+    try:
+        result = _generate(clean_question, chunks, response_language=response_language)
+    except TypeError:
+        result = _generate(clean_question, chunks)
 
     # Handle model output failure / invalid JSON retry failure
     if getattr(result, "invalid", False):
@@ -484,7 +554,7 @@ def execute_query(
             getattr(result, "invalid_reason", "model_output_invalid"),
         )
         resp = {
-            "answer": _ABSTAIN_ANSWER,
+            "answer": abstain_text,
             "trust": {
                 "score": 0.0,
                 "grounded": False,
@@ -494,6 +564,8 @@ def execute_query(
             },
             "sources": [],
             "scope": scope_data,
+            "search_mode": effective_search_mode,
+            "language": response_language,
             "request_id": ctx.request_id,
             "pii_in_answer": False,
             "injection_attempt": injection_attempt,
@@ -510,7 +582,7 @@ def execute_query(
             redacted_question=clean_question,
             top_score=best_score,
             min_faithfulness=min_faithfulness,
-            extra_tokens=rewrite_tokens,
+            extra_tokens=total_extra_tokens,
         )
 
     # 8. Output guard verification (canary leak, untrusted URLs, system prompt leak)
@@ -528,6 +600,8 @@ def execute_query(
             },
             "sources": [],
             "scope": scope_data,
+            "search_mode": effective_search_mode,
+            "language": response_language,
             "request_id": ctx.request_id,
             "pii_in_answer": False,
             "injection_attempt": injection_attempt,
@@ -544,7 +618,7 @@ def execute_query(
             redacted_question=clean_question,
             top_score=best_score,
             min_faithfulness=min_faithfulness,
-            extra_tokens=rewrite_tokens,
+            extra_tokens=total_extra_tokens,
         )
 
     # 9. Check factual faithfulness of answer segments against source chunks
@@ -571,7 +645,7 @@ def execute_query(
                 min_faithfulness,
             )
             resp = {
-                "answer": _ABSTAIN_ANSWER,
+                "answer": abstain_text,
                 "trust": {
                     "score": round(faith_res.score, 4),
                     "grounded": False,
@@ -581,6 +655,8 @@ def execute_query(
                 },
                 "sources": [],
                 "scope": scope_data,
+                "search_mode": effective_search_mode,
+                "language": response_language,
                 "request_id": ctx.request_id,
                 "pii_in_answer": False,
                 "injection_attempt": injection_attempt,
@@ -597,7 +673,7 @@ def execute_query(
                 redacted_question=clean_question,
                 top_score=best_score,
                 min_faithfulness=min_faithfulness,
-                extra_tokens=rewrite_tokens,
+                extra_tokens=total_extra_tokens,
             )
 
         reduced_text = " ".join(str(s.get("text", "")).strip() for s in supported_segments)
@@ -629,6 +705,8 @@ def execute_query(
         },
         "sources": sources,
         "scope": scope_data,
+        "search_mode": effective_search_mode,
+        "language": response_language,
         "request_id": ctx.request_id,
         "pii_in_answer": pii_in_answer,
         "injection_attempt": injection_attempt,
@@ -652,6 +730,7 @@ def execute_query(
                 response=resp,
                 source_chunks=chunks,
                 kb_version=kb_version,
+                language=response_language,
             )
         except Exception as cache_err:
             logger.warning("Failed to store in semantic cache: %s", cache_err)
@@ -667,5 +746,5 @@ def execute_query(
         redacted_question=clean_question,
         top_score=best_score,
         min_faithfulness=min_faithfulness,
-        extra_tokens=rewrite_tokens,
+        extra_tokens=total_extra_tokens,
     )

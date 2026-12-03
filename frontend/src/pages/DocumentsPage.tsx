@@ -24,7 +24,7 @@ import {
 } from 'lucide-react'
 import { formatTimestamp } from '../utils/format'
 
-const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'txt', 'md']
+const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp']
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024 // 10 MB limit
 const AVAILABLE_ROLES = ['admin', 'manager', 'employee', 'intern']
 const FINAL_STATUSES = new Set(['READY', 'FAILED', 'QUARANTINED'])
@@ -34,6 +34,10 @@ const CONTENT_TYPE_MAP: Record<string, string> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   txt: 'text/plain',
   md: 'text/markdown',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
 }
 
 export const DocumentsPage: React.FC = () => {
@@ -400,7 +404,7 @@ export const DocumentsPage: React.FC = () => {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,.docx,.txt,.md"
+                accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"
                 onChange={handleFileChange}
                 disabled={isUploading}
                 data-testid="file-input"
@@ -411,7 +415,7 @@ export const DocumentsPage: React.FC = () => {
                   {selectedFile ? 'Change selected file' : 'Click or drop document to upload'}
                 </span>
                 <span className="dropzone-hint">
-                  PDF, DOCX, TXT, or MD (max 10 MB)
+                  PDF (incl. scanned), DOCX, TXT, MD, or PNG/JPG/WEBP (max 10 MB)
                 </span>
               </div>
               {selectedFile && (
@@ -485,7 +489,7 @@ export const DocumentsPage: React.FC = () => {
               1. Presigned S3
             </span>
             <span>&rarr;</span>
-            <span className="ingest-stage-pill">2. Parse &amp; Chunk</span>
+            <span className="ingest-stage-pill">2. Parse / Vision OCR</span>
             <span>&rarr;</span>
             <span className="ingest-stage-pill">3. Injection Firewall</span>
             <span>&rarr;</span>
@@ -542,9 +546,19 @@ export const DocumentsPage: React.FC = () => {
               documents.map((doc) => (
                 <tr key={doc.id} data-testid={`doc-row-${doc.id}`}>
                   <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <FileText size={16} color="var(--text-secondary)" />
                       <span style={{ fontWeight: 500 }}>{doc.filename}</span>
+                      {doc.ocr_used && (
+                        <span
+                          className="badge badge-info"
+                          data-testid="badge-ocr"
+                          title={`Extracted via Gemini Vision OCR${doc.ocr_pages ? ` (${doc.ocr_pages} page${doc.ocr_pages > 1 ? 's' : ''})` : ''}`}
+                          style={{ fontSize: '0.68rem', padding: '0.1rem 0.42rem' }}
+                        >
+                          OCR
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td>{renderStatusBadge(doc.status)}</td>

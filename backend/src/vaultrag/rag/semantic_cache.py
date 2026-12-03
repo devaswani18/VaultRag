@@ -51,10 +51,11 @@ def ensure_cache_collection(client: QdrantClient) -> None:
                 )
 
 
-def compute_scope_key(ctx: RequestContext) -> str:
-    """Derive deterministic hash representing caller's tenant boundary and role permissions.
+def compute_scope_key(ctx: RequestContext, *, language: str | None = None) -> str:
+    """Derive deterministic hash representing caller's tenant boundary, role permissions, and lang.
 
     scope_key = sha256(f"{tenant_id}|{','.join(sorted(role_names))}")
+    (suffixes ``|{language}`` when an explicit non-default language is active).
     """
     if hasattr(ctx, "roles") and ctx.roles:
         role_names = sorted(r.value for r in ctx.roles)
@@ -64,6 +65,8 @@ def compute_scope_key(ctx: RequestContext) -> str:
         role_names = ["employee"]
 
     raw_scope = f"{ctx.tenant_id}|{','.join(role_names)}"
+    if language and language != "en":
+        raw_scope = f"{raw_scope}|{language}"
     return hashlib.sha256(raw_scope.encode("utf-8")).hexdigest()
 
 
@@ -74,6 +77,7 @@ def lookup(
     *,
     qdrant_client: Any = None,
     similarity_threshold: float | None = None,
+    language: str | None = None,
 ) -> dict[str, Any] | None:
     """Search semantic cache for an identical/paraphrased answer matching caller's scope.
 
@@ -94,7 +98,10 @@ def lookup(
     client = qdrant_client or get_client()
     ensure_cache_collection(client)
 
-    scope = compute_scope_key(ctx)
+    try:
+        scope = compute_scope_key(ctx, language=language)
+    except TypeError:
+        scope = compute_scope_key(ctx)
     cache_filter = models.Filter(
         must=[
             models.FieldCondition(key="tenant_id", match=models.MatchValue(value=ctx.tenant_id)),
@@ -161,6 +168,7 @@ def store(
     kb_version: int,
     *,
     qdrant_client: Any = None,
+    language: str | None = None,
 ) -> bool:
     """Store grounded, non-private query response in the semantic cache.
 
@@ -195,7 +203,10 @@ def store(
     client = qdrant_client or get_client()
     ensure_cache_collection(client)
 
-    scope = compute_scope_key(ctx)
+    try:
+        scope = compute_scope_key(ctx, language=language)
+    except TypeError:
+        scope = compute_scope_key(ctx)
     expires_at = int(time.time()) + 86400  # 24h TTL
 
     # Collect unique doc_ids

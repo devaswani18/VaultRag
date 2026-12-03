@@ -5,6 +5,8 @@ import {
   DocumentRecord,
   QuerySource,
   QueryTrust,
+  ResponseLanguage,
+  SearchMode,
   clearAllConversations,
   deleteConversation,
   getConversation,
@@ -35,6 +37,7 @@ const STARTER_PROMPTS = [
   'Summarize our employee leave policy',
   'What are our core security & compliance policies?',
   'Explain how PII and confidentiality are handled',
+  'कर्मचारियों की छुट्टी नीति क्या है?',
 ]
 
 interface ChatMessage {
@@ -47,6 +50,8 @@ interface ChatMessage {
   scopeFilenames?: string[]
   pii_in_answer?: boolean
   injection_attempt?: boolean
+  search_mode?: SearchMode
+  language?: ResponseLanguage
 }
 
 export const ChatPage: React.FC = () => {
@@ -63,6 +68,10 @@ export const ChatPage: React.FC = () => {
   ])
   const [question, setQuestion] = useState('')
   const [topK, setTopK] = useState(5)
+  const [defaultSearchMode, setDefaultSearchMode] = useState<SearchMode>('hybrid')
+  const [selectedSearchMode, setSelectedSearchMode] = useState<SearchMode | undefined>(undefined)
+  const [selectedLanguage, setSelectedLanguage] = useState<ResponseLanguage>('auto')
+  const [multilingualEnabled, setMultilingualEnabled] = useState<boolean>(true)
   const [isLoading, setIsLoading] = useState(false)
   const [queryError, setQueryError] = useState<string | null>(null)
 
@@ -96,8 +105,17 @@ export const ChatPage: React.FC = () => {
     let mounted = true
     getPolicies()
       .then((pol) => {
-        if (mounted && pol && pol.chat_history_days !== undefined) {
-          setChatHistoryDays(pol.chat_history_days)
+        if (mounted && pol) {
+          if (pol.chat_history_days !== undefined) {
+            setChatHistoryDays(pol.chat_history_days)
+          }
+          if (pol.hybrid_search_enabled === false) {
+            setDefaultSearchMode('semantic')
+          }
+          if (pol.multilingual_enabled === false) {
+            setMultilingualEnabled(false)
+            setSelectedLanguage('en')
+          }
         }
       })
       .catch(() => {
@@ -233,12 +251,30 @@ export const ChatPage: React.FC = () => {
         : undefined
 
     try {
-      const resp = await query(
-        trimmed,
-        topK,
-        selectedDocIds.length > 0 ? selectedDocIds : undefined,
-        currentConversationId
-      )
+      const hasCustomLang = selectedLanguage !== 'auto'
+      const resp = await (hasCustomLang
+        ? query(
+            trimmed,
+            topK,
+            selectedDocIds.length > 0 ? selectedDocIds : undefined,
+            currentConversationId,
+            selectedSearchMode,
+            selectedLanguage
+          )
+        : selectedSearchMode
+        ? query(
+            trimmed,
+            topK,
+            selectedDocIds.length > 0 ? selectedDocIds : undefined,
+            currentConversationId,
+            selectedSearchMode
+          )
+        : query(
+            trimmed,
+            topK,
+            selectedDocIds.length > 0 ? selectedDocIds : undefined,
+            currentConversationId
+          ))
 
       if (resp.conversation_id && resp.conversation_id !== currentConversationId) {
         setCurrentConversationId(resp.conversation_id)
@@ -259,6 +295,8 @@ export const ChatPage: React.FC = () => {
           scopeFilenames: scopedFilenames,
           pii_in_answer: resp.pii_in_answer,
           injection_attempt: resp.injection_attempt,
+          search_mode: resp.search_mode || selectedSearchMode || defaultSearchMode,
+          language: resp.language,
         },
       ])
     } catch (err: any) {
@@ -452,7 +490,27 @@ export const ChatPage: React.FC = () => {
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <label
+              htmlFor="select-search-mode"
+              style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}
+            >
+              Retrieval:
+            </label>
+            <select
+              id="select-search-mode"
+              className="form-input"
+              style={{ width: 'auto', padding: '0.35rem 0.6rem' }}
+              value={selectedSearchMode ?? defaultSearchMode}
+              onChange={(e) => setSelectedSearchMode(e.target.value as SearchMode)}
+              disabled={isLoading}
+              data-testid="select-search-mode"
+            >
+              <option value="hybrid">Hybrid (Vector + BM25)</option>
+              <option value="semantic">Semantic (Vector)</option>
+              <option value="keyword">Keyword (Exact / BM25)</option>
+            </select>
+
             <label
               htmlFor="select-top-k"
               style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}
@@ -474,6 +532,30 @@ export const ChatPage: React.FC = () => {
                 </option>
               ))}
             </select>
+
+            {multilingualEnabled && (
+              <>
+                <label
+                  htmlFor="select-language"
+                  style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}
+                >
+                  Language:
+                </label>
+                <select
+                  id="select-language"
+                  className="form-input"
+                  style={{ width: 'auto', padding: '0.35rem 0.6rem' }}
+                  value={selectedLanguage}
+                  onChange={(e) => setSelectedLanguage(e.target.value as ResponseLanguage)}
+                  disabled={isLoading}
+                  data-testid="select-language"
+                >
+                  <option value="auto">Auto (EN / HI)</option>
+                  <option value="en">English</option>
+                  <option value="hi">हिन्दी (Hindi)</option>
+                </select>
+              </>
+            )}
           </div>
         </div>
 
@@ -543,8 +625,21 @@ export const ChatPage: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Trust Badge for assistant messages */}
-                  {msg.sender === 'assistant' && renderTrustBadge(msg.trust)}
+                  {/* Trust & Language Badges for assistant messages */}
+                  {msg.sender === 'assistant' && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      {msg.language && (
+                        <span
+                          className="badge badge-info"
+                          data-testid="message-language-badge"
+                          style={{ fontSize: '0.68rem', padding: '0.12rem 0.45rem' }}
+                        >
+                          {msg.language === 'hi' ? 'हिन्दी' : 'EN'}
+                        </span>
+                      )}
+                      {renderTrustBadge(msg.trust)}
+                    </div>
+                  )}
                 </div>
 
                 {/* Plain text rendering ONLY */}
@@ -653,6 +748,22 @@ export const ChatPage: React.FC = () => {
                             <strong>Faithfulness score:</strong> {(Number(msg.trust?.score || 0) * 100).toFixed(0)}%
                             {msg.trust?.grounded ? ' (Fully grounded in source documents)' : ' (Under strict verification)'}
                           </li>
+                          {msg.search_mode && (
+                            <li>
+                              <strong>Retrieval strategy:</strong>{' '}
+                              {msg.search_mode === 'hybrid'
+                                ? 'Hybrid RRF (Dense Vector + BM25 Keyword)'
+                                : msg.search_mode === 'keyword'
+                                ? 'Keyword Lexical (Okapi BM25)'
+                                : 'Dense Semantic Vector'}
+                            </li>
+                          )}
+                          {msg.language && (
+                            <li>
+                              <strong>Response language:</strong>{' '}
+                              {msg.language === 'hi' ? 'Hindi (हिन्दी)' : 'English'}
+                            </li>
+                          )}
                           {msg.pii_in_answer && (
                             <li className="why-note-warning" data-testid="why-note-pii">
                               Sensitive data (PII) findings detected and redacted in accordance with tenant privacy policy.
@@ -758,11 +869,22 @@ export const ChatPage: React.FC = () => {
                               {src.filename}
                               {src.page !== null && ` (p. ${src.page})`}
                             </span>
-                            {src.score !== undefined && (
-                              <span className="source-score" data-testid="source-score">
-                                Score: {src.score.toFixed(3)}
-                              </span>
-                            )}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                              {src.match_type && (
+                                <span
+                                  className="badge badge-info"
+                                  data-testid="source-match-type"
+                                  style={{ fontSize: '0.68rem', padding: '0.12rem 0.4rem' }}
+                                >
+                                  {src.match_type}
+                                </span>
+                              )}
+                              {src.score !== undefined && (
+                                <span className="source-score" data-testid="source-score">
+                                  Score: {src.score.toFixed(3)}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           {src.snippet && (
                             <div className="source-snippet" data-testid="source-snippet">

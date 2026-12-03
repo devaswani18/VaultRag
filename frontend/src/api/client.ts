@@ -45,6 +45,8 @@ export interface DocumentRecord {
     risk: string
     reasons: string[]
   }>
+  ocr_used?: boolean
+  ocr_pages?: number
 }
 
 export interface CreateDocumentRequest {
@@ -67,6 +69,9 @@ export interface CreateDocumentResponse {
   expires_in: number
 }
 
+export type SearchMode = 'hybrid' | 'semantic' | 'keyword'
+export type ResponseLanguage = 'auto' | 'en' | 'hi'
+
 export interface QuerySource {
   doc_id: string
   filename: string
@@ -74,6 +79,7 @@ export interface QuerySource {
   page: number | null
   score: number
   snippet: string
+  match_type?: SearchMode
 }
 
 export interface QueryTrust {
@@ -93,6 +99,8 @@ export interface QueryResponse {
   request_id?: string
   pii_in_answer?: boolean
   injection_attempt?: boolean
+  search_mode?: SearchMode
+  language?: ResponseLanguage
 }
 
 export class ApiError extends Error {
@@ -281,7 +289,9 @@ export async function query(
   question: string,
   topK: number = 6,
   docIds?: string[],
-  conversationId?: string
+  conversationId?: string,
+  searchMode?: SearchMode,
+  language?: ResponseLanguage
 ): Promise<QueryResponse> {
   const body: Record<string, any> = { question, top_k: topK }
   if (docIds && docIds.length > 0) {
@@ -289,6 +299,12 @@ export async function query(
   }
   if (conversationId) {
     body.conversation_id = conversationId
+  }
+  if (searchMode) {
+    body.search_mode = searchMode
+  }
+  if (language) {
+    body.language = language
   }
   return apiRequest<QueryResponse>('/query', {
     method: 'POST',
@@ -423,6 +439,9 @@ export interface TenantPolicies {
   cache_enabled: boolean
   retain_original_files: boolean
   llm_judge_enabled: boolean
+  hybrid_search_enabled?: boolean
+  ocr_enabled?: boolean
+  multilingual_enabled?: boolean
   chat_history_days?: number
   settings_version?: number
 }

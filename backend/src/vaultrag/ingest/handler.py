@@ -15,7 +15,7 @@ from vaultrag.clients.s3 import delete_object, download_bytes, parse_object_key
 from vaultrag.config import get_settings
 from vaultrag.errors import NotFound, ValidationFailed
 from vaultrag.ingest.chunker import chunk_document
-from vaultrag.ingest.parsers import parse_document
+from vaultrag.ingest.parsers import IMAGE_MIME_TYPES, parse_document, parse_document_with_ocr
 from vaultrag.ingest.pipeline import ChunkContext, DocumentBlocked, get_default_hooks, run_hooks
 
 logger = logging.getLogger(__name__)
@@ -102,11 +102,35 @@ def process_record(record: dict[str, Any]) -> None:
         if abs(actual_size - declared_size) > tolerance:
             raise ValidationFailed("Uploaded size does not match declared size within tolerance")
 
-        # 5. Parse -> list of (page, text)
-        pages = parse_document(data, ext)
+        # 5. Load tenant policy settings (needed before Vision OCR fallback)
+        tenant_repo = TenantRepo()
+        try:
+            tenant_record = tenant_repo.get(tenant_id)
+            tenant_settings = tenant_record.get("settings", {})
+        except Exception:
+            tenant_settings = {}
+
+        ocr_enabled = bool(tenant_settings.get("ocr_enabled", True))
+
+        # 5b. Parse -> list of (page, text), invoking Vision OCR for scanned PDFs/images
+        clean_ext = ext.lower().lstrip(".")
+        if clean_ext in IMAGE_MIME_TYPES:
+            pages, ocr_used = parse_document_with_ocr(data, ext, allow_ocr=ocr_enabled)
+        else:
+            pages = parse_document(data, ext)
+            ocr_used = False
+            if (
+                clean_ext == "pdf"
+                and ocr_enabled
+                and sum(len(text.strip()) for _, text in pages) < 20
+            ):
+                pages, ocr_used = parse_document_with_ocr(data, ext, allow_ocr=True)
 
         total_text_len = sum(len(text.strip()) for _, text in pages)
         if total_text_len < 20:
+            clean_ext = ext.lower().lstrip(".")
+            if clean_ext == "pdf" or clean_ext in IMAGE_MIME_TYPES:
+                raise ValidationFailed("no extractable text (OCR found insufficient readable text)")
             raise ValidationFailed("no extractable text (scanned documents are not supported yet)")
 
         # 6. Chunk recursively (target 1000, overlap 150, min 100, deterministic uuid5 IDs)
@@ -121,14 +145,7 @@ def process_record(record: dict[str, Any]) -> None:
         if not chunks:
             raise ValidationFailed("no extractable text (scanned documents are not supported yet)")
 
-        # 7. Run hook pipeline
-        tenant_repo = TenantRepo()
-        try:
-            tenant_record = tenant_repo.get(tenant_id)
-            tenant_settings = tenant_record.get("settings", {})
-        except Exception:
-            tenant_settings = {}
-
+        # 7. Run hook pipeline (PII Redaction & Injection Firewall run on OCR output too)
         hooks = get_default_hooks()
         chunk_contexts = [
             ChunkContext(
@@ -233,6 +250,7 @@ def process_record(record: dict[str, Any]) -> None:
                 "pii_found": False,
                 "pii_types": [],
                 "injection_risk": "low",
+                "ocr_used": ocr_used,
                 "created_at": now_iso,
             }
             if ctx.payload:
@@ -258,6 +276,8 @@ def process_record(record: dict[str, Any]) -> None:
                 "pii_summary": doc_pii_summary,
                 "injection_summary": injection_summary,
                 "quarantine_report": quarantine_report,
+                "ocr_used": ocr_used,
+                "ocr_pages": len(pages) if ocr_used else 0,
             },
         )
         try:
@@ -266,7 +286,7 @@ def process_record(record: dict[str, Any]) -> None:
                 action="document_ready",
                 resource_id=doc_id,
                 outcome="ok",
-                details={"chunk_count": len(points)},
+                details={"chunk_count": len(points), "ocr_used": ocr_used},
                 tenant_id=tenant_id,
             )
         except Exception as audit_err:

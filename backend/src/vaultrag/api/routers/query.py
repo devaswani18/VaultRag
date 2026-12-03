@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
@@ -40,6 +40,14 @@ class QueryRequest(BaseModel):
     )
     conversation_id: str | None = Field(
         None, description="Optional conversation ID for conversation history tracking"
+    )
+    search_mode: Literal["hybrid", "semantic", "keyword"] | None = Field(
+        None,
+        description="Retrieval strategy: hybrid (Vector + BM25 RRF), semantic, or keyword",
+    )
+    language: Literal["auto", "en", "hi"] | None = Field(
+        None,
+        description="Preferred answer language: auto (detect Hindi/English), en, or hi",
     )
 
     @field_validator("doc_ids")
@@ -78,6 +86,8 @@ async def query(
         top_k=req.top_k,
         doc_ids=req.doc_ids,
         conversation_id=req.conversation_id,
+        search_mode=req.search_mode,
+        language=req.language,
         retrieve_fn=_current_module.retrieve,
         generate_fn=_current_module.generate_answer,
         tenant_repo_cls=_current_module.TenantRepo,

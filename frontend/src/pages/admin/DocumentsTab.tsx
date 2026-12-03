@@ -239,7 +239,18 @@ export const DocumentsTab: React.FC = () => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <FileText size={16} color="var(--text-secondary)" />
                         <div>
-                          <div style={{ fontWeight: 500 }}>{doc.filename}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 500 }}>{doc.filename}</span>
+                            {doc.ocr_used && (
+                              <span
+                                className="badge badge-info"
+                                data-testid="admin-badge-ocr"
+                                style={{ fontSize: '0.66rem', padding: '0.1rem 0.4rem' }}
+                              >
+                                OCR
+                              </span>
+                            )}
+                          </div>
                           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                             {docId}
                           </div>
