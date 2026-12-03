@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ChatPage } from '../ChatPage'
 import * as apiClient from '../../api/client'
 
@@ -8,7 +8,8 @@ vi.mock('../../api/client', () => ({
   query: vi.fn(),
   listDocuments: vi.fn(),
   getPolicies: vi.fn().mockResolvedValue({ chat_history_days: 7 }),
-  listConversations: vi.fn().mockResolvedValue([]),
+  listConversations: vi.fn().mockResolvedValue({ conversations: [] }),
+  getConversation: vi.fn().mockResolvedValue({ messages: [] }),
   getConversationMessages: vi.fn().mockResolvedValue({ messages: [] }),
   deleteConversation: vi.fn().mockResolvedValue({ status: 'deleted' }),
   clearAllConversations: vi.fn().mockResolvedValue({ status: 'cleared' }),
@@ -413,5 +414,43 @@ describe('ChatPage Component', () => {
     })
 
     expect(await screen.findByTestId('message-language-badge')).toHaveTextContent('हिन्दी')
+  })
+
+  it('preserves live source snippets and scores when first message receives conversation_id', async () => {
+    vi.mocked(apiClient.query).mockResolvedValueOnce({
+      answer: 'Phone is [IN_MOBILE_REDACTED].',
+      conversation_id: 'conv-fresh-123',
+      sources: [
+        {
+          doc_id: 'doc-pii',
+          filename: 'fake_pii_contacts.txt',
+          chunk_id: 'c-pii-1',
+          page: 1,
+          score: 0.912,
+          snippet: 'Account Manager Phone: [IN_MOBILE_REDACTED]',
+          match_type: 'hybrid',
+        },
+      ],
+      trust: { score: 1.0, grounded: true, abstained: false, partial: false, reasons: [] },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/chat']}>
+        <Routes>
+          <Route path="/chat/:conversationId?" element={<ChatPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    fireEvent.change(screen.getByTestId('input-chat-question'), {
+      target: { value: 'What is the billing phone?' },
+    })
+    fireEvent.click(screen.getByTestId('btn-chat-send'))
+
+    expect(await screen.findByTestId('source-snippet')).toHaveTextContent(
+      'Account Manager Phone: [IN_MOBILE_REDACTED]'
+    )
+    expect(screen.getByTestId('source-score')).toHaveTextContent('Score: 0.912')
+    expect(apiClient.getConversation).not.toHaveBeenCalled()
   })
 })

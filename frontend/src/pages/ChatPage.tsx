@@ -95,6 +95,9 @@ export const ChatPage: React.FC = () => {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const skipNextHistoryLoadRef = useRef<string | null>(null)
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' })
@@ -160,6 +163,12 @@ export const ChatPage: React.FC = () => {
       return
     }
 
+    // Preserve live sources, snippets, and scores right after submitting the first message
+    if (skipNextHistoryLoadRef.current === conversationId) {
+      skipNextHistoryLoadRef.current = null
+      return
+    }
+
     let isMounted = true
     setIsLoading(true)
     getConversation(conversationId)
@@ -186,6 +195,12 @@ export const ChatPage: React.FC = () => {
       })
       .catch((err) => {
         if (!isMounted) return
+        if (err?.status === 404 || /not found/i.test(String(err?.message || ''))) {
+          setCurrentConversationId(undefined)
+          setQueryError(null)
+          navigateRef.current('/chat', { replace: true })
+          return
+        }
         setQueryError(err?.message || 'Failed to load conversation')
       })
       .finally(() => {
@@ -277,6 +292,7 @@ export const ChatPage: React.FC = () => {
           ))
 
       if (resp.conversation_id && resp.conversation_id !== currentConversationId) {
+        skipNextHistoryLoadRef.current = resp.conversation_id
         setCurrentConversationId(resp.conversation_id)
         navigate(`/chat/${resp.conversation_id}`, { replace: true })
         loadConversations()
