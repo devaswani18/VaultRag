@@ -388,3 +388,89 @@ def ocr_extract_pages(data: bytes, mime_type: str) -> list[tuple[int, str]]:
         output_tokens=output_tokens,
     )
     return pages
+
+
+def transcribe_audio(
+    data: bytes,
+    mime_type: str = "audio/webm",
+    *,
+    language_hint: str = "auto",
+) -> dict[str, str]:
+    """Transcribe a spoken voice question (English, Hindi, or Hinglish) via Gemini."""
+    if not data:
+        return {"transcript": "", "detected_language": "en"}
+
+    settings = get_settings()
+    client = get_client()
+    model = settings.generation_model
+
+    hint_clause = ""
+    if language_hint == "hi":
+        hint_clause = (
+            "The user selected Hindi; transcribe spoken Hindi cleanly in Devanagari script "
+            "while keeping English technical terms accurate."
+        )
+    elif language_hint == "en":
+        hint_clause = "The user selected English; transcribe cleanly in English."
+    else:
+        hint_clause = (
+            "The user may speak English, Hindi, or mixed Hinglish; transcribe Hindi naturally "
+            "in Devanagari script or clear Hinglish, keeping English technical terms intact."
+        )
+
+    system_prompt = (
+        "You are an accurate speech-to-text transcription assistant for enterprise search. "
+        f"{hint_clause} "
+        "If no speech is audible, return an empty transcript string. "
+        "Respond strictly with a JSON object: "
+        '{"transcript": "<spoken question>", "detected_language": "en" | "hi"}.'
+    )
+
+    part = types.Part.from_bytes(data=data, mime_type=mime_type)
+    config = types.GenerateContentConfig(
+        system_instruction=system_prompt,
+        temperature=0.1,
+        response_mime_type="application/json",
+        max_output_tokens=512,
+        http_options=types.HttpOptions(timeout=30000),
+    )
+
+    start_time = time.monotonic()
+
+    def _do_transcribe() -> types.GenerateContentResponse:
+        return client.models.generate_content(
+            model=model,
+            contents=[part, "Transcribe the user's spoken question as JSON."],
+            config=config,
+        )
+
+    response: types.GenerateContentResponse = _call_with_retry(_do_transcribe, "transcribe_audio")
+    latency_ms = int((time.monotonic() - start_time) * 1000)
+    raw_text = (response.text or "").strip()
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.MULTILINE).strip()
+
+    transcript = ""
+    detected_language = "en"
+    if cleaned:
+        try:
+            parsed = json.loads(cleaned)
+            if isinstance(parsed, dict):
+                transcript = str(parsed.get("transcript") or "").strip()
+                raw_lang = str(parsed.get("detected_language") or "en").strip().lower()
+                detected_language = "hi" if raw_lang == "hi" else "en"
+        except (json.JSONDecodeError, ValueError, TypeError):
+            transcript = cleaned
+
+    log_event(
+        "gemini_transcribe",
+        model=model,
+        mime_type=mime_type,
+        input_bytes=len(data),
+        transcript_len=len(transcript),
+        detected_language=detected_language,
+        latency_ms=latency_ms,
+    )
+    return {
+        "transcript": transcript,
+        "detected_language": detected_language,
+    }

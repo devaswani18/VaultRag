@@ -1414,6 +1414,52 @@ button, input, select, textarea {
   cursor: not-allowed;
 }
 
+.btn-mic {
+  height: 48px;
+  min-width: 48px;
+  padding: 0 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-mic:hover:not(:disabled) {
+  color: var(--accent-primary-hover);
+  border-color: var(--accent-primary);
+  background-color: rgba(16, 185, 129, 0.12);
+}
+
+.btn-mic.recording {
+  color: #fecdd3;
+  border-color: var(--danger);
+  background-color: rgba(244, 63, 94, 0.18);
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18);
+  animation: mic-pulse 1.5s infinite ease-in-out;
+}
+
+.btn-mic:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@keyframes mic-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.15);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(244, 63, 94, 0.3);
+  }
+}
+
 .starter-prompts-row {
   display: flex;
   flex-wrap: wrap;

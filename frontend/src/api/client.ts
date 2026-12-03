@@ -313,6 +313,27 @@ export async function query(
   })
 }
 
+export interface TranscribeResponse {
+  transcript: string
+  detected_language: 'en' | 'hi'
+}
+
+export async function transcribeAudio(
+  audioBase64: string,
+  mimeType: string = 'audio/webm',
+  languageHint: ResponseLanguage = 'auto'
+): Promise<TranscribeResponse> {
+  return apiRequest<TranscribeResponse>('/query/transcribe', {
+    method: 'POST',
+    body: {
+      audio_base64: audioBase64,
+      mime_type: mimeType,
+      language_hint: languageHint,
+    },
+    timeoutMs: 35000,
+  })
+}
+
 /**
  * Upload a document directly to S3 via presigned POST policy with progress tracking.
  */

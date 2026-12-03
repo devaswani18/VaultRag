@@ -14,6 +14,7 @@ import {
   listConversations,
   listDocuments,
   query,
+  transcribeAudio,
 } from '../api/client'
 import {
   Send,
@@ -31,6 +32,8 @@ import {
   Trash2,
   Info,
   Sparkles,
+  Mic,
+  Square,
 } from 'lucide-react'
 
 const STARTER_PROMPTS = [
@@ -75,6 +78,11 @@ export const ChatPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false)
   const [queryError, setQueryError] = useState<string | null>(null)
 
+  // Voice recording state
+  const [isRecording, setIsRecording] = useState(false)
+  const [isTranscribing, setIsTranscribing] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
+
   // Conversation history state
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [chatHistoryDays, setChatHistoryDays] = useState<number>(7)
@@ -98,6 +106,18 @@ export const ChatPage: React.FC = () => {
   const skipNextHistoryLoadRef = useRef<string | null>(null)
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
+  const mediaStreamRef = useRef<MediaStream | null>(null)
+  const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current)
+      mediaStreamRef.current?.getTracks().forEach((t) => t.stop())
+    }
+  }, [])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' })
@@ -242,6 +262,130 @@ export const ChatPage: React.FC = () => {
       setIsLoadingDocs(false)
     }
   }, [])
+
+  const formatRecordTime = (secs: number) => {
+    const mins = Math.floor(secs / 60)
+    const rem = secs % 60
+    return `${mins}:${rem.toString().padStart(2, '0')}`
+  }
+
+  const stopRecording = useCallback(() => {
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current)
+      recordTimerRef.current = null
+    }
+    const recorder = mediaRecorderRef.current
+    if (recorder && recorder.state !== 'inactive') {
+      recorder.stop()
+    }
+    setIsRecording(false)
+  }, [])
+
+  const handleVoiceToggle = async () => {
+    if (isTranscribing || isLoading) return
+
+    if (isRecording) {
+      stopRecording()
+      return
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setQueryError('Voice recording is not supported in this browser.')
+      return
+    }
+
+    setQueryError(null)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      mediaStreamRef.current = stream
+      audioChunksRef.current = []
+
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
+      const chosenType =
+        preferredTypes.find(
+          (t) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(t)
+        ) || ''
+
+      const recorder = chosenType
+        ? new MediaRecorder(stream, { mimeType: chosenType })
+        : new MediaRecorder(stream)
+      mediaRecorderRef.current = recorder
+
+      recorder.ondataavailable = (ev: BlobEvent) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data)
+        }
+      }
+
+      recorder.onstop = async () => {
+        mediaStreamRef.current?.getTracks().forEach((t) => t.stop())
+        mediaStreamRef.current = null
+        if (recordTimerRef.current) {
+          clearInterval(recordTimerRef.current)
+          recordTimerRef.current = null
+        }
+
+        const mime = recorder.mimeType || chosenType || 'audio/webm'
+        const blob = new Blob(audioChunksRef.current, { type: mime })
+        audioChunksRef.current = []
+
+        if (blob.size <= 0) {
+          return
+        }
+
+        setIsTranscribing(true)
+        try {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onloadend = () => resolve(String(reader.result || ''))
+            reader.onerror = () => reject(new Error('Failed to read recorded audio'))
+            reader.readAsDataURL(blob)
+          })
+          const base64Payload = dataUrl.includes(',') ? dataUrl.split(',', 2)[1] : dataUrl
+          const res = await transcribeAudio(base64Payload, mime, selectedLanguage)
+
+          if (res.transcript) {
+            setQuestion((prev) =>
+              (prev.trim() ? `${prev.trim()} ${res.transcript}` : res.transcript).slice(0, 1000)
+            )
+            setTimeout(() => textareaRef.current?.focus(), 50)
+          } else {
+            setQueryError('No clear speech detected in the recording. Please try again.')
+          }
+        } catch (err: any) {
+          setQueryError(err?.message || 'Voice transcription failed. Please try again.')
+        } finally {
+          setIsTranscribing(false)
+        }
+      }
+
+      setRecordingSeconds(0)
+      setIsRecording(true)
+      recorder.start(250)
+      recordTimerRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => {
+          if (prev + 1 >= 45) {
+            stopRecording()
+            return 45
+          }
+          return prev + 1
+        })
+      }, 1000)
+    } catch (err: any) {
+      mediaStreamRef.current?.getTracks().forEach((t) => t.stop())
+      mediaStreamRef.current = null
+      setIsRecording(false)
+      setQueryError(
+        err?.name === 'NotAllowedError'
+          ? 'Microphone permission denied. Please allow mic access in browser settings.'
+          : err?.message || 'Could not access microphone.'
+      )
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1282,19 +1426,52 @@ export const ChatPage: React.FC = () => {
           <textarea
             ref={textareaRef}
             className="chat-input-textarea"
-            placeholder="Ask a question about your documents... (Press Enter to send)"
+            placeholder={
+              isRecording
+                ? 'Recording voice question... Click Stop when finished'
+                : isTranscribing
+                ? 'Transcribing voice question...'
+                : 'Ask a question in English, Hindi, or Hinglish... (Press Enter to send)'
+            }
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={isLoading}
+            disabled={isLoading || isTranscribing}
             rows={1}
             maxLength={1000}
             data-testid="input-chat-question"
           />
           <button
+            type="button"
+            className={`btn-mic ${isRecording ? 'recording' : ''}`}
+            onClick={handleVoiceToggle}
+            disabled={isLoading || isTranscribing}
+            data-testid="btn-voice-mic"
+            title={
+              isRecording
+                ? 'Stop recording'
+                : 'Record voice question (English, Hindi, or Hinglish)'
+            }
+            aria-label={isRecording ? 'Stop voice recording' : 'Record voice question'}
+          >
+            {isTranscribing ? (
+              <>
+                <span className="spinner" />
+                <span>...</span>
+              </>
+            ) : isRecording ? (
+              <>
+                <Square size={14} fill="currentColor" />
+                <span>{formatRecordTime(recordingSeconds)}</span>
+              </>
+            ) : (
+              <Mic size={18} />
+            )}
+          </button>
+          <button
             type="submit"
             className="btn-send"
-            disabled={isLoading || !question.trim()}
+            disabled={isLoading || isRecording || isTranscribing || !question.trim()}
             data-testid="btn-chat-send"
           >
             {isLoading ? (

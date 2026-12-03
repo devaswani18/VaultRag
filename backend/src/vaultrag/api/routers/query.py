@@ -7,6 +7,8 @@ Orchestration is delegated to vaultrag.rag.query_service.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import logging
 import re
 from typing import Any, Literal
@@ -15,11 +17,14 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
 from vaultrag.auth.dependencies import get_ctx
+from vaultrag.clients import gemini as gemini_client
 from vaultrag.clients.dynamo import TenantRepo
 from vaultrag.context import RequestContext
+from vaultrag.errors import ValidationFailed
 from vaultrag.rag.generate import answer as generate_answer
 from vaultrag.rag.query_service import execute_query
 from vaultrag.rag.retrieve import retrieve
+from vaultrag.security.pii_guard import apply_policy
 
 __all__ = ["TenantRepo", "generate_answer", "retrieve", "router"]
 
@@ -28,6 +33,18 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/query", tags=["query"])
 
 DOC_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+ALLOWED_AUDIO_MIME_TYPES = frozenset(
+    {
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/mpeg",
+        "audio/mp3",
+    }
+)
+MAX_AUDIO_BYTES = 3 * 1024 * 1024
 
 
 class QueryRequest(BaseModel):
@@ -72,6 +89,16 @@ class QueryRequest(BaseModel):
         return deduped or None
 
 
+class TranscribeRequest(BaseModel):
+    audio_base64: str = Field(
+        ..., min_length=1, max_length=4_500_000, description="Base64-encoded audio recording"
+    )
+    mime_type: str = Field("audio/webm", description="MIME type of recorded audio")
+    language_hint: Literal["auto", "en", "hi"] | None = Field(
+        "auto", description="Preferred transcription language hint"
+    )
+
+
 @router.post("")
 async def query(
     req: QueryRequest,
@@ -92,3 +119,58 @@ async def query(
         generate_fn=_current_module.generate_answer,
         tenant_repo_cls=_current_module.TenantRepo,
     )
+
+
+@router.post("/transcribe")
+async def transcribe(
+    req: TranscribeRequest,
+    ctx: RequestContext = Depends(get_ctx),  # noqa: B008
+) -> dict[str, str]:
+    """Transcribe a recorded voice question (English/Hindi/Hinglish) using Gemini audio."""
+    base_mime = req.mime_type.split(";")[0].strip().lower()
+    if base_mime not in ALLOWED_AUDIO_MIME_TYPES:
+        raise ValidationFailed(
+            f"Unsupported audio format '{base_mime}'. Allowed: webm, mp4, ogg, wav, mp3"
+        )
+
+    payload_b64 = req.audio_base64.strip()
+    if "," in payload_b64 and payload_b64.startswith("data:"):
+        payload_b64 = payload_b64.split(",", 1)[1]
+
+    try:
+        audio_bytes = base64.b64decode(payload_b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValidationFailed("Invalid base64 audio payload") from None
+
+    if not audio_bytes:
+        raise ValidationFailed("Recorded audio is empty")
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise ValidationFailed("Audio recording exceeds 3 MB limit")
+
+    result = gemini_client.transcribe_audio(
+        audio_bytes,
+        mime_type=base_mime,
+        language_hint=req.language_hint or "auto",
+    )
+    transcript = result.get("transcript", "").strip()
+
+    # Enforce tenant PII policy on returned transcript
+    import vaultrag.api.routers.query as _current_module
+
+    try:
+        tenant_rec = _current_module.TenantRepo().get(ctx.tenant_id) or {}
+        pii_mode = str(tenant_rec.get("settings", {}).get("pii_mode", "redact")).strip().lower()
+    except Exception:
+        pii_mode = "redact"
+
+    if transcript:
+        pii_res = apply_policy(transcript, mode=pii_mode)
+        if pii_res.blocked:
+            raise ValidationFailed("Recorded question appears to contain sensitive identifiers")
+        if pii_mode == "redact":
+            transcript = pii_res.text
+
+    return {
+        "transcript": transcript,
+        "detected_language": result.get("detected_language", "en"),
+    }

@@ -6,6 +6,7 @@ import * as apiClient from '../../api/client'
 
 vi.mock('../../api/client', () => ({
   query: vi.fn(),
+  transcribeAudio: vi.fn(),
   listDocuments: vi.fn(),
   getPolicies: vi.fn().mockResolvedValue({ chat_history_days: 7 }),
   listConversations: vi.fn().mockResolvedValue({ conversations: [] }),
@@ -452,5 +453,56 @@ describe('ChatPage Component', () => {
     )
     expect(screen.getByTestId('source-score')).toHaveTextContent('Score: 0.912')
     expect(apiClient.getConversation).not.toHaveBeenCalled()
+  })
+
+  it('records voice audio and transcribes question into the chat input box', async () => {
+    vi.mocked(apiClient.transcribeAudio).mockResolvedValueOnce({
+      transcript: 'कर्मचारियों को कितनी छुट्टी मिलती है?',
+      detected_language: 'hi',
+    })
+
+    const stopTrack = vi.fn()
+    const fakeStream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue(fakeStream) },
+    })
+
+    class FakeMediaRecorder {
+      static isTypeSupported = () => true
+      mimeType = 'audio/webm'
+      state = 'inactive'
+      ondataavailable: ((e: any) => void) | null = null
+      onstop: (() => void) | null = null
+      start = () => {
+        this.state = 'recording'
+        this.ondataavailable?.({ data: new Blob(['fake-audio'], { type: 'audio/webm' }) })
+      }
+      stop = () => {
+        this.state = 'inactive'
+        this.onstop?.()
+      }
+    }
+    vi.stubGlobal('MediaRecorder', FakeMediaRecorder)
+
+    renderChatPage()
+
+    const micBtn = screen.getByTestId('btn-voice-mic')
+    fireEvent.click(micBtn)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('btn-voice-mic')).toHaveTextContent('0:00')
+    })
+
+    fireEvent.click(screen.getByTestId('btn-voice-mic'))
+
+    await waitFor(() => {
+      expect(apiClient.transcribeAudio).toHaveBeenCalledTimes(1)
+    })
+    expect(await screen.findByTestId('input-chat-question')).toHaveValue(
+      'कर्मचारियों को कितनी छुट्टी मिलती है?'
+    )
+    expect(stopTrack).toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })
