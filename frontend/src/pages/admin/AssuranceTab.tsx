@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { formatTimestamp } from '../../utils/format'
 import {
   ShieldCheck,
   ShieldAlert,
@@ -257,7 +258,7 @@ export const AssuranceTab: React.FC = () => {
                   Run ID: <code style={{ color: 'var(--text-primary)' }}>{report.run_id}</code>
                 </span>
                 <span>
-                  Timestamp: {new Date(report.ts * 1000).toLocaleString()}
+                  Timestamp: {formatTimestamp(report.ts)}
                 </span>
                 {report.signature && (
                   <span title={report.signature}>

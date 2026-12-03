@@ -11,6 +11,9 @@ import {
   userFromIdToken,
   signUpUser,
   confirmSignUpUser,
+  resendConfirmationCode,
+  forgotPasswordUser,
+  confirmForgotPasswordUser,
 } from './cognito'
 import { AuthContext } from './context'
 import { User } from './types'
@@ -205,6 +208,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     []
   )
 
+  const resendCode = useCallback(async (email: string) => {
+    return resendConfirmationCode(email)
+  }, [])
+
+  const forgotPassword = useCallback(async (email: string) => {
+    return forgotPasswordUser(email)
+  }, [])
+
+  const confirmForgotPassword = useCallback(
+    async (email: string, code: string, newPassword: string) => {
+      return confirmForgotPasswordUser(email, code, newPassword)
+    },
+    []
+  )
+
   const getIdToken = useCallback(() => idTokenRef.current, [])
 
   return (
@@ -216,6 +234,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         signUp,
         confirmSignUp,
+        resendCode,
+        forgotPassword,
+        confirmForgotPassword,
         logout,
         getIdToken,
       }}

@@ -1,20 +1,58 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { Shield, Lock, UserPlus, CheckCircle2, KeyRound } from 'lucide-react'
+import {
+  Shield,
+  Lock,
+  UserPlus,
+  CheckCircle2,
+  KeyRound,
+  Mail,
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  RefreshCw,
+  ShieldCheck,
+  Fingerprint,
+  FileLock2,
+} from 'lucide-react'
+
+type AuthMode = 'signin' | 'signup' | 'confirm' | 'forgot' | 'reset-confirm'
+
+function getPasswordChecks(pw: string) {
+  return [
+    { label: 'At least 12 characters', met: pw.length >= 12 },
+    { label: 'Uppercase letter (A-Z)', met: /[A-Z]/.test(pw) },
+    { label: 'Lowercase letter (a-z)', met: /[a-z]/.test(pw) },
+    { label: 'Number (0-9)', met: /[0-9]/.test(pw) },
+    { label: 'Special symbol (!@#$...)', met: /[^A-Za-z0-9]/.test(pw) },
+  ]
+}
 
 export const LoginPage: React.FC = () => {
-  const { user, login, signUp, confirmSignUp } = useAuth()
+  const {
+    user,
+    login,
+    signUp,
+    confirmSignUp,
+    resendCode,
+    forgotPassword,
+    confirmForgotPassword,
+  } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
-  const [mode, setMode] = useState<'signin' | 'signup' | 'confirm'>('signin')
+  const [mode, setMode] = useState<AuthMode>('signin')
 
-  // Sign In / Sign Up form fields
+  // Form fields
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [tenantId, setTenantId] = useState('acme')
   const [confirmationCode, setConfirmationCode] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+
+  // Resend cooldown timer
+  const [resendCooldown, setResendCooldown] = useState(0)
 
   // Error & Status states
   const [emailError, setEmailError] = useState<string | null>(null)
@@ -23,10 +61,26 @@ export const LoginPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [resendCooldown])
+
   // Redirect if already authenticated
   if (user) {
-    const from = (location.state as any)?.from?.pathname || '/chat'
+    const from = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/chat'
     return <Navigate to={from} replace />
+  }
+
+  const switchMode = (nextMode: AuthMode, keepMessages = false) => {
+    setMode(nextMode)
+    setEmailError(null)
+    setPasswordError(null)
+    if (!keepMessages) {
+      setAuthError(null)
+      setSuccessMsg(null)
+    }
   }
 
   const validate = (): boolean => {
@@ -44,13 +98,18 @@ export const LoginPage: React.FC = () => {
       valid = false
     }
 
-    if (mode !== 'confirm') {
+    if (mode === 'signin' || mode === 'signup' || mode === 'reset-confirm') {
       if (!password) {
         setPasswordError('Password is required')
         valid = false
-      } else if (mode === 'signup' && password.length < 12) {
-        setPasswordError('Sign-up password must be at least 12 characters (include upper, lower, number, symbol)')
-        valid = false
+      } else if (mode === 'signup' || mode === 'reset-confirm') {
+        const checks = getPasswordChecks(password)
+        if (checks.some((c) => !c.met)) {
+          setPasswordError(
+            'Password must be at least 12 characters with uppercase, lowercase, number, and symbol'
+          )
+          valid = false
+        }
       } else if (password.length < 6) {
         setPasswordError('Password must be at least 6 characters')
         valid = false
@@ -69,7 +128,7 @@ export const LoginPage: React.FC = () => {
 
     try {
       await login(email.trim(), password)
-      const from = (location.state as any)?.from?.pathname || '/chat'
+      const from = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/chat'
       navigate(from, { replace: true })
     } catch (err: any) {
       const msg = err?.message || 'Authentication failed. Please check your credentials.'
@@ -88,13 +147,16 @@ export const LoginPage: React.FC = () => {
     setSuccessMsg(null)
 
     try {
-      const res = await signUp(email.trim(), password, tenantId.trim().toLowerCase())
+      const res = await signUp(email.trim(), password, tenantId.trim().toLowerCase() || 'acme')
       if (res.userConfirmed) {
         setSuccessMsg('Account created successfully! You can now sign in.')
-        setMode('signin')
+        switchMode('signin', true)
       } else {
-        setSuccessMsg('Confirmation code sent to your email. Please enter it below.')
-        setMode('confirm')
+        setSuccessMsg(
+          `Welcome to VaultRAG! We sent a verification email with your 6-digit code to ${email.trim()}.`
+        )
+        setResendCooldown(30)
+        switchMode('confirm', true)
       }
     } catch (err: any) {
       setAuthError(err?.message || 'Registration failed. Check password complexity.')
@@ -115,10 +177,69 @@ export const LoginPage: React.FC = () => {
 
     try {
       await confirmSignUp(email.trim(), confirmationCode.trim())
-      setSuccessMsg('Email confirmed! You can now sign in with your password.')
-      setMode('signin')
+      setConfirmationCode('')
+      setSuccessMsg('Email verified! Your VaultRAG account is ready — please sign in.')
+      switchMode('signin', true)
     } catch (err: any) {
       setAuthError(err?.message || 'Failed to confirm account. Check the verification code.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleResendCode = async () => {
+    if (!resendCode || !email.trim() || resendCooldown > 0) return
+    setIsSubmitting(true)
+    setAuthError(null)
+    try {
+      await resendCode(email.trim())
+      setResendCooldown(30)
+      setSuccessMsg(`A fresh VaultRAG verification email was sent to ${email.trim()}.`)
+    } catch (err: any) {
+      setAuthError(err?.message || 'Could not resend verification code.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!validate() || !forgotPassword) return
+    setIsSubmitting(true)
+    setAuthError(null)
+    setSuccessMsg(null)
+    try {
+      await forgotPassword(email.trim())
+      setPassword('')
+      setSuccessMsg(
+        `Password reset email sent to ${email.trim()}. Enter the verification code and a new password.`
+      )
+      switchMode('reset-confirm', true)
+    } catch (err: any) {
+      setAuthError(err?.message || 'Unable to initiate password recovery.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleResetConfirmSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!confirmationCode.trim()) {
+      setAuthError('Please enter the password reset code from your email')
+      return
+    }
+    if (!validate() || !confirmForgotPassword) return
+
+    setIsSubmitting(true)
+    setAuthError(null)
+    try {
+      await confirmForgotPassword(email.trim(), confirmationCode.trim(), password)
+      setConfirmationCode('')
+      setPassword('')
+      setSuccessMsg('Password updated successfully! Sign in with your new password.')
+      switchMode('signin', true)
+    } catch (err: any) {
+      setAuthError(err?.message || 'Failed to reset password. Check your code and try again.')
     } finally {
       setIsSubmitting(false)
     }
@@ -132,319 +253,569 @@ export const LoginPage: React.FC = () => {
     setAuthError(null)
   }
 
+  const headerText = {
+    signin: {
+      title: 'Welcome back',
+      subtitle: 'Sign in to access your tenant-isolated knowledge vault',
+    },
+    signup: {
+      title: 'Create Vault Account',
+      subtitle: 'Register with your email to receive a VaultRAG verification code',
+    },
+    confirm: {
+      title: 'Verify Your Email',
+      subtitle: 'Check your inbox for your VaultRAG verification code',
+    },
+    forgot: {
+      title: 'Reset Password',
+      subtitle: 'Enter your email to receive a password recovery code',
+    },
+    'reset-confirm': {
+      title: 'Set New Password',
+      subtitle: 'Enter the recovery code from your email and choose a new password',
+    },
+  }[mode]
+
+  const passwordChecks = getPasswordChecks(password)
+
   return (
     <div className="login-page-wrapper">
-      <div className="login-card">
-        <div className="login-header">
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <div className="brand-icon" style={{ width: 42, height: 42 }}>
-              <Shield size={24} />
+      <div className="login-split-shell">
+        {/* Left Feature Showcase Panel */}
+        <aside className="login-brand-panel" aria-label="VaultRAG Platform Highlights">
+          <div className="login-brand-top">
+            <div className="login-brand-logo-row">
+              <div className="brand-icon" style={{ width: 40, height: 40 }}>
+                <Shield size={22} />
+              </div>
+              <div>
+                <span className="login-brand-name">VaultRAG</span>
+                <span className="login-brand-tag">Zero-Trust Enterprise RAG</span>
+              </div>
+            </div>
+
+            <h2 className="login-hero-heading">
+              Enterprise document intelligence without leaking a single byte.
+            </h2>
+            <p className="login-hero-copy">
+              Every query and document upload runs inside a strict tenant-scoped security boundary
+              with automated PII redaction, injection firewalls, and tamper-evident audit trails.
+            </p>
+          </div>
+
+          <div className="login-pillar-list">
+            <div className="login-pillar-item">
+              <div className="login-pillar-icon">
+                <FileLock2 size={18} />
+              </div>
+              <div>
+                <strong>Hard Tenant &amp; Role Isolation</strong>
+                <span>Qdrant metadata filters + document ACLs enforce strict access boundaries.</span>
+              </div>
+            </div>
+            <div className="login-pillar-item">
+              <div className="login-pillar-icon">
+                <ShieldCheck size={18} />
+              </div>
+              <div>
+                <strong>Live Injection Firewall &amp; PII Masking</strong>
+                <span>Automatically quarantines poisoned files and scrubs Aadhaar, PAN, cards &amp; emails.</span>
+              </div>
+            </div>
+            <div className="login-pillar-item">
+              <div className="login-pillar-icon">
+                <Fingerprint size={18} />
+              </div>
+              <div>
+                <strong>Cryptographic Audit Ledger</strong>
+                <span>SHA-256 hashchain records with HMAC-signed erasure certificates.</span>
+              </div>
             </div>
           </div>
-          <h1>{mode === 'signup' ? 'Create Vault Account' : mode === 'confirm' ? 'Confirm Account' : 'VaultRAG Login'}</h1>
-          <p>
-            {mode === 'signup'
-              ? 'Self-register an account in a tenant vault'
-              : mode === 'confirm'
-              ? 'Enter the confirmation code sent to your email'
-              : 'Sign in to access your tenant knowledge vault'}
-          </p>
+        </aside>
+
+        {/* Right Interactive Auth Card */}
+        <div className="login-card">
+          <div className="login-header">
+            <div className="login-mobile-badge">
+              <div className="brand-icon" style={{ width: 38, height: 38 }}>
+                <Shield size={20} />
+              </div>
+            </div>
+            <h1>{headerText.title}</h1>
+            <p>{headerText.subtitle}</p>
+          </div>
+
+          {/* Tab switcher for Sign In / Sign Up */}
+          {(mode === 'signin' || mode === 'signup') && (
+            <div className="login-mode-tabs">
+              <button
+                type="button"
+                className={`login-mode-tab ${mode === 'signin' ? 'active' : ''}`}
+                onClick={() => switchMode('signin')}
+                data-testid="tab-signin"
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                className={`login-mode-tab ${mode === 'signup' ? 'active' : ''}`}
+                onClick={() => switchMode('signup')}
+                data-testid="tab-signup"
+              >
+                Sign Up
+              </button>
+            </div>
+          )}
+
+          {authError && (
+            <div className="error-banner" role="alert" data-testid="login-error-banner">
+              {authError}
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="success-banner" role="status" data-testid="success-banner">
+              <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          {/* Quick Demo Accounts Helper (Sign In only) */}
+          {mode === 'signin' && (
+            <div className="demo-accounts-box">
+              <div className="demo-accounts-title">
+                <KeyRound size={13} color="var(--accent-primary-hover)" />
+                <span>Quick Demo Accounts (VaultRag@2026!)</span>
+              </div>
+              <div className="demo-accounts-pills">
+                <button
+                  type="button"
+                  className="demo-pill-btn"
+                  onClick={() => fillDemoAccount('admin@acme.example.com')}
+                  data-testid="fill-acme-admin"
+                >
+                  Acme Admin
+                </button>
+                <button
+                  type="button"
+                  className="demo-pill-btn"
+                  onClick={() => fillDemoAccount('employee@acme.example.com')}
+                  data-testid="fill-acme-employee"
+                >
+                  Acme Employee
+                </button>
+                <button
+                  type="button"
+                  className="demo-pill-btn"
+                  onClick={() => fillDemoAccount('admin@globex.example.com')}
+                  data-testid="fill-globex-admin"
+                >
+                  Globex Admin
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Form: Sign In */}
+          {mode === 'signin' && (
+            <form onSubmit={handleSignInSubmit} noValidate>
+              <div className="form-group">
+                <label htmlFor="login-email">Email Address</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  className="form-input"
+                  placeholder="name@example.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (emailError) setEmailError(null)
+                  }}
+                  disabled={isSubmitting}
+                  autoComplete="email"
+                  data-testid="input-email"
+                />
+                {emailError && (
+                  <p className="field-error" data-testid="error-email">
+                    {emailError}
+                  </p>
+                )}
+              </div>
+
+              <div className="form-group">
+                <div className="form-label-row">
+                  <label htmlFor="login-password">Password</label>
+                  <button
+                    type="button"
+                    className="link-inline-btn"
+                    onClick={() => switchMode('forgot')}
+                    data-testid="btn-forgot-password-link"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <div className="password-input-wrap">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="form-input"
+                    placeholder="Enter password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      if (passwordError) setPasswordError(null)
+                    }}
+                    disabled={isSubmitting}
+                    autoComplete="current-password"
+                    data-testid="input-password"
+                  />
+                  <button
+                    type="button"
+                    className="password-eye-btn"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {passwordError && (
+                  <p className="field-error" data-testid="error-password">
+                    {passwordError}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={isSubmitting}
+                data-testid="btn-login-submit"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Authenticating...</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock size={16} />
+                    <span>Sign In</span>
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* Form: Sign Up */}
+          {mode === 'signup' && (
+            <form onSubmit={handleSignUpSubmit} noValidate>
+              <div className="form-group">
+                <label htmlFor="signup-email">Email Address</label>
+                <input
+                  id="signup-email"
+                  type="email"
+                  className="form-input"
+                  placeholder="name@company.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (emailError) setEmailError(null)
+                  }}
+                  disabled={isSubmitting}
+                  autoComplete="email"
+                  data-testid="input-signup-email"
+                />
+                {emailError && <p className="field-error">{emailError}</p>}
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="signup-tenant">Tenant Workspace ID</label>
+                <input
+                  id="signup-tenant"
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. acme or globex"
+                  value={tenantId}
+                  onChange={(e) => setTenantId(e.target.value)}
+                  disabled={isSubmitting}
+                  data-testid="input-signup-tenant"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="signup-password">Password</label>
+                <div className="password-input-wrap">
+                  <input
+                    id="signup-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="form-input"
+                    placeholder="Min 12 chars: uppercase, digit, symbol"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      if (passwordError) setPasswordError(null)
+                    }}
+                    disabled={isSubmitting}
+                    autoComplete="new-password"
+                    data-testid="input-signup-password"
+                  />
+                  <button
+                    type="button"
+                    className="password-eye-btn"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {passwordError && <p className="field-error">{passwordError}</p>}
+
+                {/* Live Password Strength Checklist */}
+                {password.length > 0 && (
+                  <div className="password-checklist" data-testid="password-checklist">
+                    {passwordChecks.map((check) => (
+                      <span
+                        key={check.label}
+                        className={`password-check-item ${check.met ? 'met' : ''}`}
+                      >
+                        <CheckCircle2 size={12} />
+                        <span>{check.label}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={isSubmitting}
+                data-testid="btn-signup-submit"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Creating Account...</span>
+                  </>
+                ) : (
+                  <>
+                    <UserPlus size={16} />
+                    <span>Create Account &amp; Send Verification Email</span>
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* Form: Confirm Account */}
+          {mode === 'confirm' && (
+            <form onSubmit={handleConfirmSubmit} noValidate>
+              <div className="form-group">
+                <label htmlFor="confirm-code">6-Digit Verification Code</label>
+                <input
+                  id="confirm-code"
+                  type="text"
+                  className="form-input"
+                  placeholder="Enter 6-digit code from your email"
+                  value={confirmationCode}
+                  onChange={(e) => setConfirmationCode(e.target.value)}
+                  disabled={isSubmitting}
+                  data-testid="input-confirm-code"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={isSubmitting}
+                data-testid="btn-confirm-submit"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Verifying...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 size={16} />
+                    <span>Verify Email &amp; Continue</span>
+                  </>
+                )}
+              </button>
+
+              <div className="auth-secondary-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={handleResendCode}
+                  disabled={isSubmitting || resendCooldown > 0}
+                  data-testid="btn-resend-code"
+                >
+                  <RefreshCw size={14} />
+                  <span>
+                    {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="link-inline-btn"
+                  onClick={() => switchMode('signin')}
+                >
+                  <ArrowLeft size={14} />
+                  <span>Back to Sign In</span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Form: Forgot Password (Step 1) */}
+          {mode === 'forgot' && (
+            <form onSubmit={handleForgotSubmit} noValidate>
+              <div className="form-group">
+                <label htmlFor="forgot-email">Registered Email Address</label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  className="form-input"
+                  placeholder="name@example.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (emailError) setEmailError(null)
+                  }}
+                  disabled={isSubmitting}
+                  autoComplete="email"
+                  data-testid="input-forgot-email"
+                />
+                {emailError && <p className="field-error">{emailError}</p>}
+              </div>
+
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={isSubmitting}
+                data-testid="btn-forgot-submit"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Sending Recovery Email...</span>
+                  </>
+                ) : (
+                  <>
+                    <Mail size={16} />
+                    <span>Send Reset Code</span>
+                  </>
+                )}
+              </button>
+
+              <div className="auth-secondary-actions">
+                <button
+                  type="button"
+                  className="link-inline-btn"
+                  onClick={() => switchMode('signin')}
+                  data-testid="btn-back-to-signin"
+                >
+                  <ArrowLeft size={14} />
+                  <span>Back to Sign In</span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Form: Confirm Password Reset (Step 2) */}
+          {mode === 'reset-confirm' && (
+            <form onSubmit={handleResetConfirmSubmit} noValidate>
+              <div className="form-group">
+                <label htmlFor="reset-code">Recovery Code</label>
+                <input
+                  id="reset-code"
+                  type="text"
+                  className="form-input"
+                  placeholder="6-digit code from your email"
+                  value={confirmationCode}
+                  onChange={(e) => setConfirmationCode(e.target.value)}
+                  disabled={isSubmitting}
+                  data-testid="input-reset-code"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="reset-new-password">New Password</label>
+                <div className="password-input-wrap">
+                  <input
+                    id="reset-new-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="form-input"
+                    placeholder="Min 12 chars: uppercase, digit, symbol"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      if (passwordError) setPasswordError(null)
+                    }}
+                    disabled={isSubmitting}
+                    autoComplete="new-password"
+                    data-testid="input-reset-password"
+                  />
+                  <button
+                    type="button"
+                    className="password-eye-btn"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {passwordError && <p className="field-error">{passwordError}</p>}
+
+                {password.length > 0 && (
+                  <div className="password-checklist">
+                    {passwordChecks.map((check) => (
+                      <span
+                        key={check.label}
+                        className={`password-check-item ${check.met ? 'met' : ''}`}
+                      >
+                        <CheckCircle2 size={12} />
+                        <span>{check.label}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={isSubmitting}
+                data-testid="btn-reset-confirm-submit"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Updating Password...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 size={16} />
+                    <span>Update Password</span>
+                  </>
+                )}
+              </button>
+
+              <div className="auth-secondary-actions">
+                <button
+                  type="button"
+                  className="link-inline-btn"
+                  onClick={() => switchMode('signin')}
+                >
+                  <ArrowLeft size={14} />
+                  <span>Back to Sign In</span>
+                </button>
+              </div>
+            </form>
+          )}
         </div>
-
-        {/* Tab switcher */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
-          <button
-            type="button"
-            className={`btn-logout ${mode === 'signin' ? 'active' : ''}`}
-            style={{
-              flex: 1,
-              backgroundColor: mode === 'signin' ? 'var(--bg-surface)' : 'transparent',
-              borderColor: mode === 'signin' ? 'var(--border-focus)' : 'var(--border-subtle)',
-              color: mode === 'signin' ? '#fff' : 'var(--text-secondary)',
-              fontWeight: 600,
-            }}
-            onClick={() => {
-              setMode('signin')
-              setAuthError(null)
-              setSuccessMsg(null)
-            }}
-            data-testid="tab-signin"
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            className={`btn-logout ${mode === 'signup' ? 'active' : ''}`}
-            style={{
-              flex: 1,
-              backgroundColor: mode === 'signup' ? 'var(--bg-surface)' : 'transparent',
-              borderColor: mode === 'signup' ? 'var(--border-focus)' : 'var(--border-subtle)',
-              color: mode === 'signup' ? '#fff' : 'var(--text-secondary)',
-              fontWeight: 600,
-            }}
-            onClick={() => {
-              setMode('signup')
-              setAuthError(null)
-              setSuccessMsg(null)
-            }}
-            data-testid="tab-signup"
-          >
-            Sign Up
-          </button>
-        </div>
-
-        {authError && (
-          <div className="error-banner" role="alert" data-testid="login-error-banner">
-            {authError}
-          </div>
-        )}
-
-        {successMsg && (
-          <div
-            className="error-banner"
-            style={{
-              backgroundColor: 'rgba(16, 185, 129, 0.15)',
-              borderColor: 'rgba(16, 185, 129, 0.4)',
-              color: '#6ee7b7',
-            }}
-            data-testid="success-banner"
-          >
-            <CheckCircle2 size={16} style={{ display: 'inline', marginRight: 6 }} />
-            {successMsg}
-          </div>
-        )}
-
-        {/* Quick Demo Accounts Helper (Sign In only) */}
-        {mode === 'signin' && (
-          <div
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.65rem 0.85rem',
-              marginBottom: '1.25rem',
-              fontSize: '0.8rem',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', marginBottom: '0.4rem', fontWeight: 600 }}>
-              <KeyRound size={13} color="var(--accent-primary-hover)" />
-              <span>Quick Demo Accounts (shared password: VaultRag@2026!):</span>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-              <button
-                type="button"
-                className="role-badge"
-                style={{ cursor: 'pointer', background: 'var(--bg-elevated)' }}
-                onClick={() => fillDemoAccount('admin@acme.example.com')}
-                data-testid="fill-acme-admin"
-              >
-                Acme Admin
-              </button>
-              <button
-                type="button"
-                className="role-badge"
-                style={{ cursor: 'pointer', background: 'var(--bg-elevated)' }}
-                onClick={() => fillDemoAccount('employee@acme.example.com')}
-                data-testid="fill-acme-employee"
-              >
-                Acme Employee
-              </button>
-              <button
-                type="button"
-                className="role-badge"
-                style={{ cursor: 'pointer', background: 'var(--bg-elevated)' }}
-                onClick={() => fillDemoAccount('admin@globex.example.com')}
-                data-testid="fill-globex-admin"
-              >
-                Globex Admin
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Form: Sign In */}
-        {mode === 'signin' && (
-          <form onSubmit={handleSignInSubmit} noValidate>
-            <div className="form-group">
-              <label htmlFor="login-email">Email Address</label>
-              <input
-                id="login-email"
-                type="email"
-                className="form-input"
-                placeholder="name@example.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value)
-                  if (emailError) setEmailError(null)
-                }}
-                disabled={isSubmitting}
-                autoComplete="email"
-                data-testid="input-email"
-              />
-              {emailError && (
-                <p className="field-error" data-testid="error-email">
-                  {emailError}
-                </p>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="login-password">Password</label>
-              <input
-                id="login-password"
-                type="password"
-                className="form-input"
-                placeholder="Enter password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value)
-                  if (passwordError) setPasswordError(null)
-                }}
-                disabled={isSubmitting}
-                autoComplete="current-password"
-                data-testid="input-password"
-              />
-              {passwordError && (
-                <p className="field-error" data-testid="error-password">
-                  {passwordError}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={isSubmitting}
-              data-testid="btn-login-submit"
-            >
-              {isSubmitting ? (
-                <>
-                  <span className="spinner" />
-                  <span>Authenticating...</span>
-                </>
-              ) : (
-                <>
-                  <Lock size={16} />
-                  <span>Sign In</span>
-                </>
-              )}
-            </button>
-          </form>
-        )}
-
-        {/* Form: Sign Up */}
-        {mode === 'signup' && (
-          <form onSubmit={handleSignUpSubmit} noValidate>
-            <div className="form-group">
-              <label htmlFor="signup-email">Email Address</label>
-              <input
-                id="signup-email"
-                type="email"
-                className="form-input"
-                placeholder="name@company.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value)
-                  if (emailError) setEmailError(null)
-                }}
-                disabled={isSubmitting}
-                autoComplete="email"
-                data-testid="input-signup-email"
-              />
-              {emailError && <p className="field-error">{emailError}</p>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="signup-tenant">Tenant ID</label>
-              <input
-                id="signup-tenant"
-                type="text"
-                className="form-input"
-                placeholder="e.g. acme or globex"
-                value={tenantId}
-                onChange={(e) => setTenantId(e.target.value)}
-                disabled={isSubmitting}
-                data-testid="input-signup-tenant"
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="signup-password">Password</label>
-              <input
-                id="signup-password"
-                type="password"
-                className="form-input"
-                placeholder="Min 12 chars: uppercase, digit, symbol"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value)
-                  if (passwordError) setPasswordError(null)
-                }}
-                disabled={isSubmitting}
-                autoComplete="new-password"
-                data-testid="input-signup-password"
-              />
-              {passwordError && <p className="field-error">{passwordError}</p>}
-            </div>
-
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={isSubmitting}
-              data-testid="btn-signup-submit"
-            >
-              {isSubmitting ? (
-                <>
-                  <span className="spinner" />
-                  <span>Creating Account...</span>
-                </>
-              ) : (
-                <>
-                  <UserPlus size={16} />
-                  <span>Sign Up</span>
-                </>
-              )}
-            </button>
-          </form>
-        )}
-
-        {/* Form: Confirm Account */}
-        {mode === 'confirm' && (
-          <form onSubmit={handleConfirmSubmit} noValidate>
-            <div className="form-group">
-              <label htmlFor="confirm-code">Confirmation Code</label>
-              <input
-                id="confirm-code"
-                type="text"
-                className="form-input"
-                placeholder="6-digit code"
-                value={confirmationCode}
-                onChange={(e) => setConfirmationCode(e.target.value)}
-                disabled={isSubmitting}
-                data-testid="input-confirm-code"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={isSubmitting}
-              data-testid="btn-confirm-submit"
-            >
-              {isSubmitting ? (
-                <>
-                  <span className="spinner" />
-                  <span>Confirming...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 size={16} />
-                  <span>Confirm & Sign In</span>
-                </>
-              )}
-            </button>
-          </form>
-        )}
       </div>
     </div>
   )

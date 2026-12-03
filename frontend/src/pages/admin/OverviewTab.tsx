@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { formatTime, formatTimestamp } from '../../utils/format'
 import {
   OverviewSummary,
   getAdminOverview,
@@ -118,7 +119,7 @@ export const OverviewTab: React.FC = () => {
               </span>
             </div>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Last verified: {auditStatus?.timestamp ? new Date(auditStatus.timestamp).toLocaleString() : 'Just now'}
+              Last verified: {formatTimestamp(auditStatus?.timestamp)}
             </span>
           </div>
         </div>
@@ -183,7 +184,7 @@ export const OverviewTab: React.FC = () => {
             </div>
             <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               {assuranceReport
-                ? `Active vector canary self-test: ${assuranceReport.summary.leaks} leaks, 30/30 access cells verified at ${new Date(assuranceReport.ts * 1000).toLocaleTimeString()}`
+                ? `Active vector canary self-test: ${assuranceReport.summary.leaks} leaks, 30/30 access cells verified at ${formatTime(assuranceReport.ts)}`
                 : 'Run live canary-based security testing across 19 isolation and access control checks in the Assurance tab.'}
             </p>
           </div>

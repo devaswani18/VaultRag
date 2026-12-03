@@ -28,7 +28,14 @@ import {
   Plus,
   Trash2,
   Info,
+  Sparkles,
 } from 'lucide-react'
+
+const STARTER_PROMPTS = [
+  'Summarize our employee leave policy',
+  'What are our core security & compliance policies?',
+  'Explain how PII and confidentiality are handled',
+]
 
 interface ChatMessage {
   id: string
@@ -75,8 +82,14 @@ export const ChatPage: React.FC = () => {
   const [isDocModalOpen, setIsDocModalOpen] = useState(false)
   const [docSearchQuery, setDocSearchQuery] = useState('')
   const [isLoadingDocs, setIsLoadingDocs] = useState(false)
+  const [highlightedSourceKey, setHighlightedSourceKey] = useState<string | null>(null)
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' })
+  }, [messages, isLoading])
 
   // Load tenant policy to check chat_history_days
   useEffect(() => {
@@ -543,6 +556,50 @@ export const ChatPage: React.FC = () => {
                   {msg.text}
                 </div>
 
+                {/* Starter Prompt Suggestions on fresh chat */}
+                {msg.id === 'msg-welcome' && messages.length === 1 && (
+                  <div className="starter-prompts-row" data-testid="starter-prompts-row">
+                    {STARTER_PROMPTS.map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        className="starter-prompt-chip"
+                        onClick={() => {
+                          setQuestion(prompt)
+                          textareaRef.current?.focus()
+                        }}
+                      >
+                        <Sparkles size={12} color="var(--accent-primary-hover)" />
+                        <span>{prompt}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Visual Faithfulness Meter Bar */}
+                {msg.sender === 'assistant' && msg.trust && (
+                  <div className="faithfulness-meter">
+                    <span>Faithfulness:</span>
+                    <div className="faithfulness-meter-track">
+                      <div
+                        className="faithfulness-meter-fill"
+                        style={{
+                          width: `${Math.min(100, Math.max(0, Math.round(msg.trust.score * 100)))}%`,
+                          backgroundColor:
+                            msg.trust.abstained || msg.trust.score < 0.6
+                              ? 'var(--danger)'
+                              : msg.trust.score < 0.8
+                              ? 'var(--warning)'
+                              : 'var(--success)',
+                        }}
+                      />
+                    </div>
+                    <strong style={{ color: 'var(--text-secondary)' }}>
+                      {(msg.trust.score * 100).toFixed(0)}%
+                    </strong>
+                  </div>
+                )}
+
                 {/* Answered from scope plain text display */}
                 {msg.sender === 'assistant' && (msg.sources || msg.trust) && (
                   <div
@@ -654,17 +711,29 @@ export const ChatPage: React.FC = () => {
                 {/* Source chips row */}
                 {msg.sources && msg.sources.length > 0 && (
                   <div className="source-chips" data-testid="source-chips">
-                    {msg.sources.map((src, i) => (
-                      <span
-                        key={`chip-${src.chunk_id}-${i}`}
-                        className="source-chip"
-                        data-testid="source-chip"
-                      >
-                        <FileText size={11} style={{ display: 'inline', marginRight: 4 }} />
-                        {src.filename}
-                        {src.page !== null && ` (p. ${src.page})`}
-                      </span>
-                    ))}
+                    {msg.sources.map((src, i) => {
+                      const key = `${msg.id}-${i}`
+                      return (
+                        <button
+                          key={`chip-${src.chunk_id}-${i}`}
+                          type="button"
+                          className="source-chip source-chip-btn"
+                          data-testid="source-chip"
+                          onClick={() => {
+                            setHighlightedSourceKey(key)
+                            document.getElementById(`src-card-${key}`)?.scrollIntoView?.({
+                              behavior: 'smooth',
+                              block: 'nearest',
+                            })
+                          }}
+                          title="Jump to citation details"
+                        >
+                          <FileText size={11} style={{ display: 'inline', marginRight: 4 }} />
+                          {src.filename}
+                          {src.page !== null && ` (p. ${src.page})`}
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
 
@@ -673,12 +742,16 @@ export const ChatPage: React.FC = () => {
                   <div className="sources-container" data-testid="sources-container">
                     <div className="sources-title">Supporting Citations ({msg.sources.length}):</div>
                     <ul className="sources-list" data-testid="sources-list">
-                      {msg.sources.map((src, idx) => (
-                        <li
-                          key={`${src.chunk_id}-${idx}`}
-                          className="source-item"
-                          data-testid="source-item"
-                        >
+                      {msg.sources.map((src, idx) => {
+                        const key = `${msg.id}-${idx}`
+                        const isHighlighted = highlightedSourceKey === key
+                        return (
+                          <li
+                            key={`${src.chunk_id}-${idx}`}
+                            id={`src-card-${key}`}
+                            className={`source-item ${isHighlighted ? 'highlighted' : ''}`}
+                            data-testid="source-item"
+                          >
                           <div className="source-item-header">
                             <span className="source-filename" data-testid="source-filename">
                               <FileText size={12} style={{ display: 'inline', marginRight: 4 }} />
@@ -697,7 +770,8 @@ export const ChatPage: React.FC = () => {
                             </div>
                           )}
                         </li>
-                      ))}
+                        )
+                      })}
                     </ul>
                   </div>
                 )}
@@ -718,6 +792,7 @@ export const ChatPage: React.FC = () => {
               </div>
             </div>
           )}
+          <div ref={messagesEndRef} />
         </div>
 
         {/* Document Scope Control Bar */}

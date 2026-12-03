@@ -3,6 +3,9 @@ import {
   InitiateAuthCommand,
   SignUpCommand,
   ConfirmSignUpCommand,
+  ResendConfirmationCodeCommand,
+  ForgotPasswordCommand,
+  ConfirmForgotPasswordCommand,
 } from '@aws-sdk/client-cognito-identity-provider'
 import { User } from './types'
 
@@ -192,6 +195,57 @@ export async function confirmSignUpUser(
     ClientId: clientId,
     Username: email,
     ConfirmationCode: confirmationCode,
+  })
+
+  await client.send(command)
+}
+
+/**
+ * Resend the Cognito registration confirmation code to the user's email.
+ */
+export async function resendConfirmationCode(email: string): Promise<void> {
+  const { clientId } = getCognitoConfig()
+  const client = getCognitoClient()
+
+  const command = new ResendConfirmationCodeCommand({
+    ClientId: clientId,
+    Username: email,
+  })
+
+  await client.send(command)
+}
+
+/**
+ * Initiate password reset email with verification code via Cognito.
+ */
+export async function forgotPasswordUser(email: string): Promise<void> {
+  const { clientId } = getCognitoConfig()
+  const client = getCognitoClient()
+
+  const command = new ForgotPasswordCommand({
+    ClientId: clientId,
+    Username: email,
+  })
+
+  await client.send(command)
+}
+
+/**
+ * Complete password reset using verification code and new password.
+ */
+export async function confirmForgotPasswordUser(
+  email: string,
+  confirmationCode: string,
+  newPassword: string
+): Promise<void> {
+  const { clientId } = getCognitoConfig()
+  const client = getCognitoClient()
+
+  const command = new ConfirmForgotPasswordCommand({
+    ClientId: clientId,
+    Username: email,
+    ConfirmationCode: confirmationCode,
+    Password: newPassword,
   })
 
   await client.send(command)

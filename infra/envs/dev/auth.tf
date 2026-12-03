@@ -52,6 +52,89 @@ resource "aws_cognito_user_pool" "users" {
       priority = 1
     }
   }
+
+  # Custom branded HTML emails (verification, resend, forgot password, invites)
+  lambda_config {
+    custom_message = aws_lambda_function.cognito_email.arn
+  }
+}
+
+# ------------------------------------------------------------------------------
+# Cognito CustomMessage Lambda Trigger (Branded HTML Emails)
+# ------------------------------------------------------------------------------
+resource "aws_cloudwatch_log_group" "lambda_cognito_email" {
+  name              = "/aws/lambda/${local.name_prefix}-cognito-email"
+  retention_in_days = 7
+}
+
+resource "aws_iam_role" "lambda_cognito_email" {
+  name = "${local.name_prefix}-cognito-email-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "lambda.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "lambda_cognito_email" {
+  name = "${local.name_prefix}-cognito-email-logs"
+  role = aws_iam_role.lambda_cognito_email.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "CloudWatchLogsAccess"
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogStream",
+          "logs:PutLogEvents"
+        ]
+        Resource = "${aws_cloudwatch_log_group.lambda_cognito_email.arn}:*"
+      }
+    ]
+  })
+}
+
+resource "aws_lambda_function" "cognito_email" {
+  function_name                  = "${local.name_prefix}-cognito-email"
+  role                           = aws_iam_role.lambda_cognito_email.arn
+  runtime                        = "python3.12"
+  architectures                  = ["arm64"]
+  memory_size                    = 256
+  timeout                        = 10
+  handler                        = "vaultrag.auth.cognito_email.handler"
+  s3_bucket                      = aws_s3_bucket.artifacts.id
+  s3_key                         = aws_s3_object.lambda_zip.key
+  source_code_hash               = filebase64sha256(var.lambda_zip_path)
+  reserved_concurrent_executions = var.lambda_reserved_concurrency
+
+  environment {
+    variables = {
+      ENV = var.env
+    }
+  }
+
+  depends_on = [
+    aws_cloudwatch_log_group.lambda_cognito_email,
+    aws_iam_role_policy.lambda_cognito_email,
+  ]
+}
+
+resource "aws_lambda_permission" "cognito_custom_message" {
+  statement_id  = "AllowCognitoCustomMessageInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.cognito_email.function_name
+  principal     = "cognito-idp.amazonaws.com"
+  source_arn    = aws_cognito_user_pool.users.arn
 }
 
 # ------------------------------------------------------------------------------

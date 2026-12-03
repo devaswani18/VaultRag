@@ -13,6 +13,9 @@ export interface AuthContextType {
   login: (username: string, password: string) => Promise<void>
   signUp: (email: string, password: string, tenantId: string) => Promise<{ userConfirmed: boolean }>
   confirmSignUp: (email: string, code: string) => Promise<void>
+  resendCode?: (email: string) => Promise<void>
+  forgotPassword?: (email: string) => Promise<void>
+  confirmForgotPassword?: (email: string, code: string, newPassword: string) => Promise<void>
   logout: () => void
   getIdToken: () => string | null
 }

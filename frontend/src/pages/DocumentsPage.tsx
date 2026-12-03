@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   MessageSquare,
 } from 'lucide-react'
+import { formatTimestamp } from '../utils/format'
 
 const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'txt', 'md']
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024 // 10 MB limit
@@ -48,6 +49,7 @@ export const DocumentsPage: React.FC = () => {
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [isUploading, setIsUploading] = useState<boolean>(false)
+  const [isDragging, setIsDragging] = useState<boolean>(false)
 
   // Deletion & Certificate State
   const [deletingDoc, setDeletingDoc] = useState<DocumentRecord | null>(null)
@@ -131,9 +133,8 @@ export const DocumentsPage: React.FC = () => {
     return null
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const applySelectedFile = (file: File | undefined) => {
     setUploadError(null)
-    const file = e.target.files?.[0]
     if (!file) {
       setSelectedFile(null)
       return
@@ -148,6 +149,28 @@ export const DocumentsPage: React.FC = () => {
     }
 
     setSelectedFile(file)
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    applySelectedFile(e.target.files?.[0])
+  }
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    if (!isUploading) setIsDragging(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setIsDragging(false)
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setIsDragging(false)
+    if (isUploading) return
+    const file = e.dataTransfer.files?.[0]
+    applySelectedFile(file)
   }
 
   const handleRoleToggle = (role: string) => {
@@ -324,8 +347,11 @@ export const DocumentsPage: React.FC = () => {
           <div className="upload-form-grid">
             {/* File Dropzone / Picker */}
             <div
-              className="file-dropzone"
+              className={`file-dropzone ${isDragging ? 'drag-active' : ''}`}
               onClick={() => fileInputRef.current?.click()}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
               data-testid="file-dropzone"
             >
               <input
@@ -410,6 +436,21 @@ export const DocumentsPage: React.FC = () => {
             </div>
           )}
 
+          {/* Zero-Trust Ingestion Pipeline Overview */}
+          <div className="ingest-pipeline-strip" aria-label="Zero-Trust Ingestion Stages">
+            <span className={`ingest-stage-pill ${isUploading ? 'active' : ''}`}>
+              1. Presigned S3
+            </span>
+            <span>&rarr;</span>
+            <span className="ingest-stage-pill">2. Parse &amp; Chunk</span>
+            <span>&rarr;</span>
+            <span className="ingest-stage-pill">3. Injection Firewall</span>
+            <span>&rarr;</span>
+            <span className="ingest-stage-pill">4. PII Redaction</span>
+            <span>&rarr;</span>
+            <span className="ingest-stage-pill">5. Tenant Vector Index</span>
+          </div>
+
           <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end' }}>
             <button
               type="submit"
@@ -467,7 +508,7 @@ export const DocumentsPage: React.FC = () => {
                   <td>{(((doc.size_bytes ?? (doc as any).size) || 0) / 1024).toFixed(1)} KB</td>
                   <td>{doc.chunk_count !== undefined ? doc.chunk_count : '—'}</td>
                   <td style={{ color: 'var(--text-muted)' }}>
-                    {new Date(doc.created_at).toLocaleString()}
+                    {formatTimestamp(doc.created_at, '—')}
                   </td>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
