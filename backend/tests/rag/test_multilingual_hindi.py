@@ -119,6 +119,15 @@ def test_generate_answer_includes_hindi_directive_and_localized_abstain() -> Non
     sys_prompt = mock_gen.call_args.kwargs["system_prompt"]
     assert "Hindi (Devanagari script)" in sys_prompt
 
+    # Explicit English directive even when question is written in Hindi
+    with patch(
+        "vaultrag.rag.generate.gemini_client.generate_json",
+        return_value='{"segments": [{"text": "Annual leave is 20 days.", "citations": ["c1"]}]}',
+    ) as mock_en:
+        res_en = generate_answer("छुट्टी कितनी है?", [chunk], response_language="en")
+    assert "Annual leave is 20 days." in res_en.answer
+    assert "strictly in clear English" in mock_en.call_args.kwargs["system_prompt"]
+
     # Localized abstain on invalid JSON failure
     with patch("vaultrag.rag.generate.gemini_client.generate_json", return_value="not-json"):
         res_fail = generate_answer("छुट्टी कितनी है?", [chunk], response_language="hi")

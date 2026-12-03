@@ -75,12 +75,16 @@ def _build_context_block(chunks: list[RetrievedChunk]) -> str:
 
 def _build_system_prompt(canary: str, response_language: str = "en") -> str:
     """Construct hardened system prompt with untrusted data isolation and random canary."""
-    lang_directive = ""
     if response_language == "hi":
         lang_directive = (
             "Write every 'text' statement in clear, natural Hindi (Devanagari script), "
             "even when the source documents are in English, while keeping exact policy codes, "
             "identifiers, numbers, URLs, and emails accurate and verbatim. "
+        )
+    else:
+        lang_directive = (
+            "Write every 'text' statement strictly in clear English (even if the user's "
+            "question is written in Hindi or another language). "
         )
     return (
         "You answer ONLY using the provided context. "

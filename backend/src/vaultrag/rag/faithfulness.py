@@ -270,6 +270,34 @@ class GeminiLLMJudge:
             logger.exception("LLMJudge call failed")
             return False
 
+    def evaluate_batch(self, statements: list[str], context_text: str) -> list[bool]:
+        """Verify multiple statements against *context_text* in a single Gemini JSON call."""
+        if not statements:
+            return []
+        if len(statements) == 1:
+            return [self.evaluate(statements[0], context_text)]
+        from vaultrag.clients import gemini as gemini_client
+
+        system_prompt = (
+            "You are a factual consistency evaluator. For each numbered Statement, determine "
+            "if it is directly supported by the Context. Return strictly JSON: "
+            '{"supported": [true, false, ...]} matching the input count in order.'
+        )
+        numbered = "\n".join(f"{i + 1}. {s}" for i, s in enumerate(statements))
+        user_prompt = f"Context:\n{context_text}\n\nStatements:\n{numbered}"
+        try:
+            raw = gemini_client.generate_json(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+            )
+            data = json.loads(str(raw))
+            flags = data.get("supported")
+            if isinstance(flags, list) and len(flags) == len(statements):
+                return [bool(x) for x in flags]
+        except Exception:
+            logger.exception("Batch LLMJudge call failed")
+        return [False] * len(statements)
+
 
 def _extract_content_tokens(text: str) -> list[str]:
     """Tokenize text (English + Devanagari) and strip common stopwords."""
@@ -312,6 +340,42 @@ def check(
     per_segment_checks: list[dict[str, Any]] = []
     supported_count = 0
 
+    # Pre-evaluate cross-lingual segments in batch if GeminiLLMJudge is used
+    cross_lingual_indices: list[int] = []
+    cross_texts: list[str] = []
+    cross_contexts: list[str] = []
+    for idx, seg in enumerate(segments):
+        text = str(seg.get("text", "")).strip()
+        citations = [str(c) for c in seg.get("citations", []) if str(c)]
+        valid_cits = [c for c in citations if c in valid_chunk_ids]
+        if valid_cits:
+            cited_txt = " ".join(chunk_map[cid] for cid in valid_cits)
+            if contains_devanagari(text) != contains_devanagari(cited_txt):
+                cross_lingual_indices.append(idx)
+                cross_texts.append(text)
+                cross_contexts.append(cited_txt)
+
+    cross_results_map: dict[int, bool] = {}
+    if cross_lingual_indices:
+        cross_evaluator = judge or GeminiLLMJudge()
+        if isinstance(cross_evaluator, GeminiLLMJudge) and len(set(cross_contexts)) == 1:
+            try:
+                batch_flags = cross_evaluator.evaluate_batch(cross_texts, cross_contexts[0])
+                for seg_i, flag in zip(cross_lingual_indices, batch_flags, strict=True):
+                    cross_results_map[seg_i] = flag
+            except Exception:
+                logger.debug("Batch cross-lingual evaluation failed")
+                for seg_i in cross_lingual_indices:
+                    cross_results_map[seg_i] = False
+        else:
+            for seg_i, seg_t, seg_c in zip(
+                cross_lingual_indices, cross_texts, cross_contexts, strict=True
+            ):
+                try:
+                    cross_results_map[seg_i] = bool(cross_evaluator.evaluate(seg_t, seg_c))
+                except Exception:
+                    cross_results_map[seg_i] = False
+
     for idx, seg in enumerate(segments):
         text = str(seg.get("text", "")).strip()
         citations = [str(c) for c in seg.get("citations", []) if str(c)]
@@ -334,18 +398,10 @@ def check(
         cited_token_set = set(TOKEN_RE.findall(cited_text_lower))
 
         # Rule (c): lexical support (or cross-lingual semantic verification across scripts)
-        is_cross_lingual = bool(
-            valid_citations and contains_devanagari(text) != contains_devanagari(cited_text)
-        )
         content_tokens = _extract_content_tokens(text)
-        if is_cross_lingual:
-            cross_evaluator = judge or GeminiLLMJudge()
-            try:
-                if not cross_evaluator.evaluate(text, cited_text):
-                    reasons.append("cross_lingual_unsupported")
-            except Exception:
-                logger.debug("Cross-lingual faithfulness verification failed on segment %d", idx)
-                reasons.append("insufficient_lexical_support")
+        if idx in cross_results_map:
+            if not cross_results_map[idx]:
+                reasons.append("cross_lingual_unsupported")
         elif content_tokens:
             matching_tokens = [t for t in content_tokens if t in cited_token_set]
             overlap = len(matching_tokens) / len(content_tokens)

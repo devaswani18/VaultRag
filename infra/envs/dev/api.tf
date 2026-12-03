@@ -130,7 +130,7 @@ resource "aws_s3_object" "lambda_zip" {
 }
 
 # ------------------------------------------------------------------------------
-# 4. Lambda Function (Python 3.12 / ARM64 / 512 MB / 30s timeout)
+# 4. Lambda Function (Python 3.12 / ARM64 / 512 MB / 60s timeout)
 # ------------------------------------------------------------------------------
 resource "aws_lambda_function" "api" {
   function_name                  = "${local.name_prefix}-api"
@@ -138,7 +138,7 @@ resource "aws_lambda_function" "api" {
   runtime                        = "python3.12"
   architectures                  = ["arm64"]
   memory_size                    = 512
-  timeout                        = 30
+  timeout                        = 60
   handler                        = "vaultrag.api.handler.handler"
   s3_bucket                      = aws_s3_bucket.artifacts.id
   s3_key                         = aws_s3_object.lambda_zip.key

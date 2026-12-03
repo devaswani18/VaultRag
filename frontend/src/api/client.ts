@@ -309,6 +309,7 @@ export async function query(
   return apiRequest<QueryResponse>('/query', {
     method: 'POST',
     body,
+    timeoutMs: 60000,
   })
 }
 

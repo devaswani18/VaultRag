@@ -360,19 +360,23 @@ def execute_query(
                 ctx.tenant_id, ctx.user_id, active_conversation_id
             )
             prev_user_questions = [m["text"] for m in prev_msgs if m.get("role") == "user"]
-            # If previous user questions exist and new question has <= 12 words, rewrite
+            # Rewrite only short ambiguous follow-up questions (<= 5 words)
             word_count = len(clean_question.split())
-            if prev_user_questions and word_count <= 12:
+            if prev_user_questions and word_count <= 5:
                 search_question, rewrite_tokens = _rewrite_standalone_question(
                     prev_user_questions, clean_question, pii_mode=pii_mode
                 )
         except Exception as err:
             logger.warning("Error fetching previous messages or rewriting question: %s", err)
 
-    # 2c. Cross-lingual keyword bridge for Hindi/Hinglish queries
+    # 2c. Cross-lingual keyword bridge for Hindi/Hinglish queries in lexical/hybrid modes
     lexical_query = search_question
     bridge_tokens = 0
-    if multilingual_enabled and detect_language(search_question) == "hi":
+    if (
+        multilingual_enabled
+        and effective_search_mode in ("hybrid", "keyword")
+        and detect_language(search_question) == "hi"
+    ):
         en_bridge, bridge_tokens = translate_query_to_english(search_question)
         if en_bridge and en_bridge != search_question:
             lexical_query = f"{search_question} {en_bridge}"
