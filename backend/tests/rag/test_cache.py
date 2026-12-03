@@ -371,10 +371,51 @@ def test_cache_disabled_by_tenant_setting() -> None:
         patch("vaultrag.rag.query_service.append_event"),
         patch("vaultrag.rag.query_service.increment"),
     ):
-        execute_query(
+        res = execute_query(
             ctx,
             "What is our policy?",
             retrieve_fn=mock_retrieve,
             tenant_repo_cls=lambda: mock_tenant_repo,
         )
         mock_lookup.assert_not_called()
+        assert res["cached"] is False
+        assert isinstance(res["latency_ms"], float)
+        assert res["latency_ms"] >= 0.0
+
+
+def test_execute_query_returns_cached_true_and_latency_ms_on_cache_hit() -> None:
+    ctx = _make_ctx(tenant_id="tenant-meta", user_id="user-meta")
+    mock_tenant_repo = MagicMock()
+    mock_tenant_repo.get.return_value = {
+        "tenant_id": ctx.tenant_id,
+        "kb_version": 1,
+        "settings": {"cache_enabled": True},
+    }
+
+    cached_payload = {
+        "answer": "Cached leave policy answer.",
+        "trust": {
+            "score": 1.0,
+            "grounded": True,
+            "abstained": False,
+            "partial": False,
+            "reasons": [],
+        },
+        "sources": [],
+    }
+
+    with (
+        patch("vaultrag.rag.query_service.gemini_client.embed_texts", return_value=[[0.1, 0.2]]),
+        patch("vaultrag.rag.query_service.cache_lookup", return_value=cached_payload),
+        patch("vaultrag.rag.query_service.reserve_query"),
+        patch("vaultrag.rag.query_service.append_event"),
+        patch("vaultrag.rag.query_service.increment"),
+    ):
+        res = execute_query(
+            ctx,
+            "What is our leave policy?",
+            tenant_repo_cls=lambda: mock_tenant_repo,
+        )
+        assert res["cached"] is True
+        assert isinstance(res["latency_ms"], float)
+        assert res["latency_ms"] >= 0.0

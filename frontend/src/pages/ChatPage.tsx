@@ -34,6 +34,9 @@ import {
   Sparkles,
   Mic,
   Square,
+  Volume2,
+  Clock,
+  Zap,
 } from 'lucide-react'
 
 const STARTER_PROMPTS = [
@@ -55,6 +58,8 @@ interface ChatMessage {
   injection_attempt?: boolean
   search_mode?: SearchMode
   language?: ResponseLanguage
+  latency_ms?: number
+  cached?: boolean
 }
 
 export const ChatPage: React.FC = () => {
@@ -78,10 +83,11 @@ export const ChatPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false)
   const [queryError, setQueryError] = useState<string | null>(null)
 
-  // Voice recording state
+  // Voice recording & Read Aloud state
   const [isRecording, setIsRecording] = useState(false)
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null)
 
   // Conversation history state
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
@@ -112,12 +118,56 @@ export const ChatPage: React.FC = () => {
   const mediaStreamRef = useRef<MediaStream | null>(null)
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+    }
+    setSpeakingMsgId(null)
+  }, [])
+
   useEffect(() => {
     return () => {
       if (recordTimerRef.current) clearInterval(recordTimerRef.current)
       mediaStreamRef.current?.getTracks().forEach((t) => t.stop())
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
     }
   }, [])
+
+  useEffect(() => {
+    stopSpeaking()
+  }, [currentConversationId, stopSpeaking])
+
+  const handleToggleSpeak = (msg: ChatMessage) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setQueryError('Read aloud is not supported in this browser.')
+      return
+    }
+    if (speakingMsgId === msg.id) {
+      stopSpeaking()
+      return
+    }
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(msg.text)
+    const hasDevanagari = /[\u0900-\u097F]/.test(msg.text)
+    const targetLang = msg.language === 'hi' || hasDevanagari ? 'hi-IN' : 'en-IN'
+    utterance.lang = targetLang
+    const voices =
+      typeof window.speechSynthesis.getVoices === 'function'
+        ? window.speechSynthesis.getVoices()
+        : []
+    const matchedVoice =
+      voices.find((v) => v.lang.toLowerCase().startsWith(targetLang.toLowerCase())) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(targetLang.split('-')[0]))
+    if (matchedVoice) {
+      utterance.voice = matchedVoice
+    }
+    utterance.onend = () => setSpeakingMsgId((prev) => (prev === msg.id ? null : prev))
+    utterance.onerror = () => setSpeakingMsgId((prev) => (prev === msg.id ? null : prev))
+    setSpeakingMsgId(msg.id)
+    window.speechSynthesis.speak(utterance)
+  }
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' })
@@ -409,6 +459,7 @@ export const ChatPage: React.FC = () => {
         ? selectedDocIds.map((id) => docNameMap[id] || id)
         : undefined
 
+    const reqStartMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
     try {
       const hasCustomLang = selectedLanguage !== 'auto'
       const resp = await (hasCustomLang
@@ -435,6 +486,11 @@ export const ChatPage: React.FC = () => {
             currentConversationId
           ))
 
+      const measuredLatencyMs = Math.max(
+        1,
+        Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - reqStartMs)
+      )
+
       if (resp.conversation_id && resp.conversation_id !== currentConversationId) {
         skipNextHistoryLoadRef.current = resp.conversation_id
         setCurrentConversationId(resp.conversation_id)
@@ -457,6 +513,8 @@ export const ChatPage: React.FC = () => {
           injection_attempt: resp.injection_attempt,
           search_mode: resp.search_mode || selectedSearchMode || defaultSearchMode,
           language: resp.language,
+          latency_ms: resp.latency_ms ?? measuredLatencyMs,
+          cached: resp.cached,
         },
       ])
     } catch (err: any) {
@@ -785,9 +843,29 @@ export const ChatPage: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Trust & Language Badges for assistant messages */}
+                  {/* Trust, Language & Read Aloud controls for assistant messages */}
                   {msg.sender === 'assistant' && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <button
+                        type="button"
+                        className={`btn-speak ${speakingMsgId === msg.id ? 'speaking' : ''}`}
+                        onClick={() => handleToggleSpeak(msg)}
+                        data-testid={`btn-speak-${msg.id}`}
+                        title={speakingMsgId === msg.id ? 'Stop reading aloud' : 'Read answer aloud'}
+                        aria-label={speakingMsgId === msg.id ? 'Stop reading aloud' : 'Read answer aloud'}
+                      >
+                        {speakingMsgId === msg.id ? (
+                          <>
+                            <Square size={10} fill="currentColor" />
+                            <span>Stop</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 size={12} />
+                            <span>Listen</span>
+                          </>
+                        )}
+                      </button>
                       {msg.language && (
                         <span
                           className="badge badge-info"
@@ -831,27 +909,45 @@ export const ChatPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Visual Faithfulness Meter Bar */}
-                {msg.sender === 'assistant' && msg.trust && (
+                {/* Visual Faithfulness Meter Bar + Latency & Cache Badges */}
+                {msg.sender === 'assistant' && (msg.trust || typeof msg.latency_ms === 'number' || msg.cached) && (
                   <div className="faithfulness-meter">
-                    <span>Faithfulness:</span>
-                    <div className="faithfulness-meter-track">
-                      <div
-                        className="faithfulness-meter-fill"
-                        style={{
-                          width: `${Math.min(100, Math.max(0, Math.round(msg.trust.score * 100)))}%`,
-                          backgroundColor:
-                            msg.trust.abstained || msg.trust.score < 0.6
-                              ? 'var(--danger)'
-                              : msg.trust.score < 0.8
-                              ? 'var(--warning)'
-                              : 'var(--success)',
-                        }}
-                      />
-                    </div>
-                    <strong style={{ color: 'var(--text-secondary)' }}>
-                      {(msg.trust.score * 100).toFixed(0)}%
-                    </strong>
+                    {msg.trust && (
+                      <>
+                        <span>Faithfulness:</span>
+                        <div className="faithfulness-meter-track">
+                          <div
+                            className="faithfulness-meter-fill"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, Math.round(msg.trust.score * 100)))}%`,
+                              backgroundColor:
+                                msg.trust.abstained || msg.trust.score < 0.6
+                                  ? 'var(--danger)'
+                                  : msg.trust.score < 0.8
+                                  ? 'var(--warning)'
+                                  : 'var(--success)',
+                            }}
+                          />
+                        </div>
+                        <strong style={{ color: 'var(--text-secondary)' }}>
+                          {(msg.trust.score * 100).toFixed(0)}%
+                        </strong>
+                      </>
+                    )}
+                    {typeof msg.latency_ms === 'number' && (
+                      <span className="latency-badge" data-testid="latency-badge">
+                        <Clock size={11} />
+                        {msg.latency_ms >= 1000
+                          ? `${(msg.latency_ms / 1000).toFixed(1)}s`
+                          : `${Math.round(msg.latency_ms)}ms`}
+                      </span>
+                    )}
+                    {msg.cached && (
+                      <span className="cache-badge" data-testid="cache-hit-badge">
+                        <Zap size={11} />
+                        Cached
+                      </span>
+                    )}
                   </div>
                 )}
 

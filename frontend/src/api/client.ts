@@ -101,6 +101,8 @@ export interface QueryResponse {
   injection_attempt?: boolean
   search_mode?: SearchMode
   language?: ResponseLanguage
+  latency_ms?: number
+  cached?: boolean
 }
 
 export class ApiError extends Error {

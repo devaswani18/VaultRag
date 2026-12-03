@@ -505,4 +505,60 @@ describe('ChatPage Component', () => {
     expect(stopTrack).toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
+
+  it('displays latency & cached badges and reads assistant answer aloud via speechSynthesis', async () => {
+    vi.mocked(apiClient.query).mockResolvedValueOnce({
+      answer: 'कर्मचारियों को 20 दिन की वार्षिक छुट्टी मिलती है।',
+      language: 'hi',
+      latency_ms: 185,
+      cached: true,
+      sources: [],
+      trust: { score: 1.0, grounded: true, abstained: false, partial: false, reasons: [] },
+    })
+
+    const speakMock = vi.fn()
+    const cancelMock = vi.fn()
+    class FakeUtterance {
+      text: string
+      lang = ''
+      voice: any = null
+      onend: (() => void) | null = null
+      onerror: (() => void) | null = null
+      constructor(text: string) {
+        this.text = text
+      }
+    }
+    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance)
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        speak: speakMock,
+        cancel: cancelMock,
+        getVoices: () => [{ lang: 'hi-IN', name: 'Hindi Voice' }],
+      },
+    })
+
+    renderChatPage()
+
+    fireEvent.change(screen.getByTestId('input-chat-question'), {
+      target: { value: 'Leave policy in Hindi?' },
+    })
+    fireEvent.click(screen.getByTestId('btn-chat-send'))
+
+    expect(await screen.findByTestId('latency-badge')).toHaveTextContent('185ms')
+    expect(screen.getByTestId('cache-hit-badge')).toHaveTextContent('Cached')
+
+    const speakButtons = screen.getAllByLabelText('Read answer aloud')
+    const latestSpeakBtn = speakButtons[speakButtons.length - 1]
+    fireEvent.click(latestSpeakBtn)
+
+    expect(speakMock).toHaveBeenCalledTimes(1)
+    expect(speakMock.mock.calls[0][0].lang).toBe('hi-IN')
+    expect(speakMock.mock.calls[0][0].text).toContain('20 दिन की वार्षिक छुट्टी')
+
+    fireEvent.click(screen.getByLabelText('Stop reading aloud'))
+    expect(cancelMock).toHaveBeenCalled()
+
+    vi.unstubAllGlobals()
+  })
 })

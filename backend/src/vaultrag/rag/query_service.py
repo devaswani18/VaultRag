@@ -245,6 +245,9 @@ def _finish_and_audit(
         except Exception as gap_err:
             logger.warning("Failed to record knowledge gap: %s", gap_err)
 
+    response_dict["latency_ms"] = duration_ms
+    response_dict["cached"] = cached
+
     return response_dict
 
 

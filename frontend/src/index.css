@@ -1512,6 +1512,57 @@ button, input, select, textarea {
   transition: width 0.3s ease;
 }
 
+.latency-badge,
+.cache-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.latency-badge {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.cache-badge {
+  background-color: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--accent-primary-hover);
+}
+
+.btn-speak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.16rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-speak:hover {
+  color: var(--accent-primary-hover);
+  border-color: var(--accent-primary);
+  background-color: rgba(16, 185, 129, 0.12);
+}
+
+.btn-speak.speaking {
+  color: #a7f3d0;
+  border-color: var(--accent-primary);
+  background-color: rgba(16, 185, 129, 0.22);
+}
+
 /* ── Spinner & Loading ─────────────────────────────────────────── */
 
 .spinner {
