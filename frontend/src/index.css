@@ -7,52 +7,52 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Light-First Sky & Paper Surfaces */
-  --bg-primary: #f4f8ff;
+  --bg-primary: #eef3fb;
   --bg-secondary: #ffffff;
-  --bg-surface: #eef4ff;
-  --bg-surface-hover: #e4eeff;
-  --bg-elevated: #e8effc;
+  --bg-surface: #f5f8ff;
+  --bg-surface-hover: #e5edfc;
+  --bg-elevated: #e5edfc;
 
-  --border-subtle: #dce5f5;
-  --border-color: #dce5f5;
-  --border-strong: #bfd0ec;
-  --border-focus: #2a5fe8;
+  --border-subtle: #d6e0f2;
+  --border-color: #d6e0f2;
+  --border-strong: #b5c6e6;
+  --border-focus: #2563eb;
 
   /* Ink Hierarchy */
   --text-primary: #14213d;
-  --text-secondary: #4a5a78;
-  --text-muted: #586886;
+  --text-secondary: #435370;
+  --text-muted: #546482;
 
   /* 6 Semantic Hues: Tint / Base / Deep / AA Text-on-Tint */
-  --hue-blue-tint: #edf2fe;
-  --hue-blue-base: #2a5fe8;
-  --hue-blue-deep: #1d4ad1;
-  --hue-blue-text: #1a42b8;
+  --hue-blue-tint: #ebf1fe;
+  --hue-blue-base: #2563eb;
+  --hue-blue-deep: #1d4ed8;
+  --hue-blue-text: #1e40af;
 
-  --hue-aqua-tint: #eaf9fc;
-  --hue-aqua-base: #14b8d4;
-  --hue-aqua-deep: #0c8ca4;
-  --hue-aqua-text: #09697d;
+  --hue-aqua-tint: #e6f7fa;
+  --hue-aqua-base: #0891b2;
+  --hue-aqua-deep: #0e7490;
+  --hue-aqua-text: #0b6078;
 
-  --hue-green-tint: #eaf8f2;
-  --hue-green-base: #12a36f;
-  --hue-green-deep: #0d8056;
-  --hue-green-text: #0b6b48;
+  --hue-green-tint: #e6f7f0;
+  --hue-green-base: #059669;
+  --hue-green-deep: #047857;
+  --hue-green-text: #065f46;
 
-  --hue-sunshine-tint: #fff7e5;
-  --hue-sunshine-base: #ffb423;
-  --hue-sunshine-deep: #b56e00;
-  --hue-sunshine-text: #7a4c00;
+  --hue-sunshine-tint: #fef3d6;
+  --hue-sunshine-base: #f59e0b;
+  --hue-sunshine-deep: #b45309;
+  --hue-sunshine-text: #78350f;
 
-  --hue-pink-tint: #fdf0f6;
-  --hue-pink-base: #e8478e;
-  --hue-pink-deep: #bf2469;
-  --hue-pink-text: #9e1c56;
+  --hue-pink-tint: #fcecf4;
+  --hue-pink-base: #db2777;
+  --hue-pink-deep: #be185d;
+  --hue-pink-text: #9d174d;
 
-  --hue-coral-tint: #ffeded;
-  --hue-coral-base: #ff5c5c;
+  --hue-coral-tint: #feecec;
+  --hue-coral-base: #ef4444;
   --hue-coral-deep: #c82828;
-  --hue-coral-text: #a81f1f;
+  --hue-coral-text: #991b1b;
 
   /* Semantic Aliases */
   --accent-primary: var(--hue-blue-base);
@@ -242,39 +242,39 @@ textarea {
 }
 
 .icon-tile.hue-blue {
-  background-color: var(--hue-blue-tint);
-  color: var(--hue-blue-text);
-  border: 1px solid rgba(42, 95, 232, 0.2);
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
 }
 
 .icon-tile.hue-aqua {
-  background-color: var(--hue-aqua-tint);
-  color: var(--hue-aqua-text);
-  border: 1px solid rgba(20, 184, 212, 0.24);
+  background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(14, 116, 144, 0.24);
 }
 
 .icon-tile.hue-green {
-  background-color: var(--hue-green-tint);
-  color: var(--hue-green-text);
-  border: 1px solid rgba(18, 163, 111, 0.24);
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(4, 120, 87, 0.24);
 }
 
 .icon-tile.hue-sunshine {
-  background-color: var(--hue-sunshine-tint);
-  color: var(--hue-sunshine-text);
-  border: 1px solid rgba(255, 180, 35, 0.35);
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(180, 83, 9, 0.24);
 }
 
 .icon-tile.hue-pink {
-  background-color: var(--hue-pink-tint);
-  color: var(--hue-pink-text);
-  border: 1px solid rgba(232, 71, 142, 0.24);
+  background: linear-gradient(135deg, #db2777 0%, #be185d 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(190, 24, 93, 0.24);
 }
 
 .icon-tile.hue-coral {
-  background-color: var(--hue-coral-tint);
-  color: var(--hue-coral-text);
-  border: 1px solid rgba(255, 92, 92, 0.26);
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(185, 28, 28, 0.24);
 }
 
 /* ── App Shell (Sidebar + Topbar + Mobile Bottom Bar) ─────────── */
@@ -383,18 +383,18 @@ textarea {
 .sidebar-tenant-card {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.65rem 0.75rem;
+  gap: 0.65rem;
+  padding: 0.72rem 0.85rem;
   border-radius: var(--radius-sm);
-  background-color: var(--hue-aqua-tint);
-  border: 1px solid rgba(20, 184, 212, 0.24);
-  color: var(--hue-aqua-text);
+  background: linear-gradient(135deg, #2563eb 0%, #0e7490 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
 }
 
 .tenant-card-label {
   display: block;
-  font-size: 0.72rem;
-  color: var(--text-secondary);
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.86);
   line-height: 1.1;
 }
 
@@ -419,10 +419,16 @@ textarea {
   flex-wrap: wrap;
   padding: 0.85rem 2rem;
   background-color: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 2px solid transparent;
+  background-image:
+    linear-gradient(var(--bg-secondary), var(--bg-secondary)),
+    linear-gradient(90deg, #2563eb 0%, #0891b2 35%, #059669 70%, #db2777 100%);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
   position: sticky;
   top: 0;
   z-index: 35;
+  box-shadow: var(--shadow-sm);
 }
 
 .header-left-group {
@@ -633,8 +639,8 @@ textarea {
 .login-brand-panel {
   position: relative;
   padding: 2.25rem 2.75rem;
-  background: linear-gradient(155deg, #f4f8ff 0%, #eaf9fc 55%, #edf2fe 100%);
-  border-right: 1px solid var(--border-subtle);
+  background: linear-gradient(145deg, #1d4ed8 0%, #0e7490 55%, #059669 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -642,7 +648,7 @@ textarea {
 }
 
 [data-theme='dim'] .login-brand-panel {
-  background: linear-gradient(155deg, #1b2742 0%, #183247 55%, #1e2d50 100%);
+  background: linear-gradient(145deg, #1e3a8a 0%, #155e75 55%, #065f46 100%);
 }
 
 .login-brand-logo-row {
@@ -651,12 +657,18 @@ textarea {
   gap: 0.75rem;
 }
 
+.login-brand-panel .icon-tile.hue-blue {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+}
+
 .login-brand-name {
   font-family: var(--font-heading);
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: -0.025em;
-  color: var(--text-primary);
+  color: #ffffff;
 }
 
 .login-visual-center {
@@ -669,8 +681,9 @@ textarea {
 
 .guard-chain-svg {
   width: 100%;
-  max-width: 400px;
+  max-width: 470px;
   height: auto;
+  filter: drop-shadow(0 20px 36px rgba(15, 23, 42, 0.24));
   animation: gc-enter 550ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
@@ -692,7 +705,7 @@ textarea {
   align-items: center;
   justify-content: center;
   padding: 2rem 2.5rem;
-  background-color: var(--bg-secondary);
+  background-color: var(--bg-primary);
 }
 
 .login-top-controls {
@@ -1743,11 +1756,12 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  max-width: 78ch;
+  max-width: 100%;
 }
 
 .chat-message.user {
   align-self: flex-end;
+  max-width: 72ch;
 }
 
 .chat-message.assistant {
@@ -1964,7 +1978,7 @@ textarea {
 }
 
 .btn-send:disabled {
-  opacity: 0.45;
+  opacity: 0.68;
   cursor: not-allowed;
 }
 

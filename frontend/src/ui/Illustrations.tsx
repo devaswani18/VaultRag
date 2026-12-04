@@ -1,151 +1,145 @@
 import React from 'react'
 
 /**
- * Minimal, pure-visual colorful geometric Guard Chain SVG illustration for Auth screens.
- * Contains zero redundant text clutter so the left canvas stays airy and scannable.
+ * Rich, pure-visual abstract SaaS workspace illustration for the Auth canvas.
+ * Zero prose/buzzword text — purely geometric UI cards, colorful document tiles,
+ * audio wave bars, and verification shield geometry.
  */
 export const GuardChainIllustration: React.FC = () => (
   <svg
     className="guard-chain-svg"
-    viewBox="0 0 380 310"
+    viewBox="0 0 460 400"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
   >
-    {/* Soft layered backdrop circles */}
-    <circle cx="190" cy="155" r="132" fill="url(#gc-bg-glow)" />
-    <circle cx="190" cy="155" r="108" stroke="#DCE5F5" strokeWidth="1.5" strokeDasharray="6 6" />
-    <circle cx="190" cy="155" r="78" stroke="#BFD0EC" strokeWidth="1.25" />
+    {/* Subtle translucent ambient circles */}
+    <circle cx="230" cy="200" r="172" fill="#FFFFFF" fillOpacity="0.08" />
+    <circle cx="230" cy="200" r="134" stroke="#FFFFFF" strokeOpacity="0.18" strokeWidth="1.5" strokeDasharray="6 8" />
 
-    {/* Connecting flow arcs */}
-    <path
-      d="M78 106 C125 60, 175 60, 190 92"
-      stroke="#2A5FE8"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeDasharray="6 6"
-      className="gc-path gc-path-1"
-    />
-    <path
-      d="M218 92 C255 68, 296 86, 304 134"
-      stroke="#14B8D4"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeDasharray="6 6"
-      className="gc-path gc-path-2"
-    />
-    <path
-      d="M294 176 C272 224, 232 238, 196 226"
-      stroke="#12A36F"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeDasharray="6 6"
-      className="gc-path gc-path-3"
-    />
-    <path
-      d="M164 224 C118 230, 82 200, 74 156"
-      stroke="#E8478E"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeDasharray="6 6"
-      className="gc-path gc-path-4"
-    />
+    {/* Floating background decorative geometric accents */}
+    <circle cx="72" cy="78" r="18" fill="#38BDF8" fillOpacity="0.32" />
+    <circle cx="404" cy="96" r="14" fill="#FBBF24" fillOpacity="0.85" />
+    <circle cx="84" cy="330" r="12" fill="#F472B6" fillOpacity="0.85" />
+    <circle cx="388" cy="316" r="22" fill="#34D399" fillOpacity="0.35" />
 
-    {/* Center Shield Emblem */}
-    <g className="gc-node gc-center">
-      <rect x="148" y="114" width="84" height="84" rx="24" fill="#FFFFFF" stroke="#DCE5F5" strokeWidth="2" />
+    {/* Card 1 (Top): Stylized Query Prompt & Voice Waveform Bar */}
+    <g className="gc-node">
+      <rect x="64" y="48" width="332" height="72" rx="18" fill="#FFFFFF" fillOpacity="0.96" />
+      <rect x="84" y="68" width="32" height="32" rx="10" fill="#2563EB" />
+      <circle cx="100" cy="84" r="6" fill="#FFFFFF" />
+      <rect x="130" y="72" width="142" height="10" rx="5" fill="#14213D" fillOpacity="0.82" />
+      <rect x="130" y="88" width="94" height="7" rx="3.5" fill="#94A3B8" fillOpacity="0.65" />
+      {/* Mini colorful soundwave bars */}
+      <rect x="312" y="79" width="4" height="10" rx="2" fill="#2563EB" />
+      <rect x="320" y="72" width="4" height="24" rx="2" fill="#0891B2" />
+      <rect x="328" y="76" width="4" height="16" rx="2" fill="#059669" />
+      <rect x="336" y="70" width="4" height="28" rx="2" fill="#DB2777" />
+      <rect x="344" y="78" width="4" height="12" rx="2" fill="#F59E0B" />
+      <rect x="358" y="68" width="24" height="32" rx="8" fill="#EBF1FE" />
+      <path d="M366 80 L374 84 L366 88 Z" fill="#2563EB" />
+    </g>
+
+    {/* Connector lines down to document source tiles */}
+    <path d="M160 120 V152" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="4 4" />
+    <path d="M230 120 V152" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="4 4" />
+    <path d="M300 120 V152" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="4 4" />
+
+    {/* Middle Row: 3 Colored Authorized Document / Guard Cards */}
+    <g>
+      {/* Left Card: Aqua Doc */}
+      <rect x="48" y="154" width="108" height="76" rx="16" fill="#FFFFFF" fillOpacity="0.95" />
+      <rect x="64" y="170" width="28" height="28" rx="8" fill="#0E7490" />
+      <line x1="72" y1="181" x2="84" y2="181" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="72" y1="187" x2="80" y2="187" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="100" y="175" width="42" height="7" rx="3.5" fill="#CBD5E1" />
+      <rect x="100" y="187" width="30" height="6" rx="3" fill="#E2E8F0" />
+      <rect x="64" y="208" width="76" height="8" rx="4" fill="#E6F7FA" />
+      <rect x="64" y="208" width="48" height="8" rx="4" fill="#14B8D4" />
+
+      {/* Center Card: Pink Identity / Role ACL */}
+      <rect x="176" y="154" width="108" height="76" rx="16" fill="#FFFFFF" fillOpacity="0.95" />
+      <rect x="192" y="170" width="28" height="28" rx="8" fill="#BE185D" />
+      <circle cx="206" cy="180" r="4.5" fill="#FFFFFF" />
+      <path d="M198 192 C198 187 214 187 214 192" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="228" y="175" width="42" height="7" rx="3.5" fill="#CBD5E1" />
+      <rect x="228" y="187" width="26" height="6" rx="3" fill="#E2E8F0" />
+      <rect x="192" y="208" width="76" height="8" rx="4" fill="#FCECF4" />
+      <rect x="192" y="208" width="58" height="8" rx="4" fill="#DB2777" />
+
+      {/* Right Card: Sunshine Caution / Filter */}
+      <rect x="304" y="154" width="108" height="76" rx="16" fill="#FFFFFF" fillOpacity="0.95" />
+      <rect x="320" y="170" width="28" height="28" rx="8" fill="#B45309" />
+      <rect x="329" y="179" width="10" height="10" rx="2" fill="#FFFFFF" />
+      <rect x="356" y="175" width="40" height="7" rx="3.5" fill="#CBD5E1" />
+      <rect x="356" y="187" width="28" height="6" rx="3" fill="#E2E8F0" />
+      <rect x="320" y="208" width="76" height="8" rx="4" fill="#FEF3D6" />
+      <rect x="320" y="208" width="64" height="8" rx="4" fill="#F59E0B" />
+    </g>
+
+    {/* Converging Connectors to Bottom Verified Card */}
+    <path d="M102 230 C102 254, 180 250, 200 268" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="2.5" strokeLinecap="round" />
+    <path d="M230 230 V268" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="2.5" strokeLinecap="round" />
+    <path d="M358 230 C358 254, 280 250, 260 268" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="2.5" strokeLinecap="round" />
+
+    {/* Bottom Hero Card: Grounded Verified Output with Emerald Shield */}
+    <g>
+      <rect x="78" y="268" width="304" height="94" rx="20" fill="#FFFFFF" />
+      {/* Green verified side ribbon */}
+      <rect x="78" y="268" width="8" height="94" rx="4" fill="#059669" />
+
+      {/* Shield badge */}
+      <rect x="104" y="288" width="52" height="52" rx="16" fill="#047857" />
       <path
-        d="M190 128 L215 138 V156 C215 171 204 182 190 186 C176 182 165 171 165 156 V138 L190 128 Z"
-        fill="url(#gc-shield-grad)"
+        d="M130 298 L145 304 V315 C145 324 138 331 130 334 C122 331 115 324 115 315 V304 L130 298 Z"
+        fill="#FFFFFF"
       />
-      <path
-        d="M181 156 L187.5 162.5 L200 149"
-        stroke="#FFFFFF"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <path d="M124 316 L128.5 320.5 L136.5 311.5" stroke="#047857" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+
+      {/* Grounded lines */}
+      <rect x="172" y="294" width="184" height="10" rx="5" fill="#14213D" fillOpacity="0.86" />
+      <rect x="172" y="312" width="146" height="8" rx="4" fill="#64748B" fillOpacity="0.55" />
+
+      {/* Trust meter bar */}
+      <rect x="172" y="330" width="110" height="8" rx="4" fill="#E6F7F0" />
+      <rect x="172" y="330" width="110" height="8" rx="4" fill="#059669" />
+
+      {/* Mini colorful citation pills */}
+      <rect x="294" y="328" width="30" height="12" rx="6" fill="#E6F7FA" />
+      <rect x="328" y="328" width="28" height="12" rx="6" fill="#EBF1FE" />
     </g>
-
-    {/* Node 1 (Top Left - Blue Prompt) */}
-    <g className="gc-node gc-node-1">
-      <rect x="44" y="96" width="54" height="54" rx="16" fill="#EDF2FE" stroke="#2A5FE8" strokeWidth="2" />
-      <rect x="57" y="114" width="28" height="5" rx="2.5" fill="#2A5FE8" />
-      <rect x="57" y="124" width="18" height="5" rx="2.5" fill="#14B8D4" />
-    </g>
-
-    {/* Node 2 (Top - Pink Identity / PII) */}
-    <g className="gc-node gc-node-2">
-      <rect x="163" y="34" width="54" height="54" rx="16" fill="#FDF0F6" stroke="#E8478E" strokeWidth="2" />
-      <circle cx="190" cy="54" r="8" fill="#E8478E" />
-      <path d="M175 74 C175 67 205 67 205 74" stroke="#E8478E" strokeWidth="3" strokeLinecap="round" />
-    </g>
-
-    {/* Node 3 (Right - Aqua Docs / Vectors) */}
-    <g className="gc-node gc-node-3">
-      <rect x="280" y="128" width="54" height="54" rx="16" fill="#EAF9FC" stroke="#14B8D4" strokeWidth="2" />
-      <rect x="295" y="143" width="24" height="24" rx="5" fill="#14B8D4" fillOpacity="0.2" stroke="#14B8D4" strokeWidth="2" />
-      <line x1="300" y1="152" x2="314" y2="152" stroke="#09697D" strokeWidth="2.4" strokeLinecap="round" />
-      <line x1="300" y1="159" x2="310" y2="159" stroke="#09697D" strokeWidth="2.4" strokeLinecap="round" />
-    </g>
-
-    {/* Node 4 (Bottom - Green Verified / Ledger) */}
-    <g className="gc-node gc-node-4">
-      <rect x="163" y="222" width="54" height="54" rx="16" fill="#EAF8F2" stroke="#12A36F" strokeWidth="2" />
-      <rect x="176" y="238" width="12" height="12" rx="3" fill="#12A36F" />
-      <rect x="192" y="238" width="12" height="12" rx="3" fill="#FFB423" />
-      <rect x="176" y="254" width="28" height="6" rx="3" fill="#12A36F" fillOpacity="0.45" />
-    </g>
-
-    {/* Accent Sparkles */}
-    <circle cx="118" cy="64" r="5" fill="#FFB423" />
-    <circle cx="272" cy="80" r="6" fill="#12A36F" fillOpacity="0.65" />
-    <circle cx="100" cy="228" r="6" fill="#14B8D4" fillOpacity="0.65" />
-    <circle cx="276" cy="238" r="5" fill="#E8478E" fillOpacity="0.7" />
-
-    <defs>
-      <radialGradient id="gc-bg-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(190 155) rotate(90) scale(132)">
-        <stop stopColor="#2A5FE8" stopOpacity="0.14" />
-        <stop offset="0.6" stopColor="#14B8D4" stopOpacity="0.09" />
-        <stop offset="1" stopColor="#F4F8FF" stopOpacity="0" />
-      </radialGradient>
-      <linearGradient id="gc-shield-grad" x1="165" y1="128" x2="215" y2="186" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#2A5FE8" />
-        <stop offset="1" stopColor="#14B8D4" />
-      </linearGradient>
-    </defs>
   </svg>
 )
 
 export const EmptyChatIllustration: React.FC = () => (
   <svg width="88" height="68" viewBox="0 0 88 68" fill="none" aria-hidden="true">
-    <rect x="8" y="10" width="48" height="32" rx="12" fill="#EDF2FE" stroke="#2A5FE8" strokeWidth="2" />
-    <rect x="18" y="21" width="26" height="4" rx="2" fill="#2A5FE8" />
-    <rect x="18" y="29" width="16" height="4" rx="2" fill="#14B8D4" />
-    <rect x="34" y="28" width="46" height="30" rx="12" fill="#EAF9FC" stroke="#14B8D4" strokeWidth="2" />
-    <circle cx="48" cy="43" r="3" fill="#2A5FE8" />
-    <circle cx="57" cy="43" r="3" fill="#14B8D4" />
-    <circle cx="66" cy="43" r="3" fill="#12A36F" />
+    <rect x="8" y="10" width="48" height="32" rx="12" fill="#EBF1FE" stroke="#2563EB" strokeWidth="2" />
+    <rect x="18" y="21" width="26" height="4" rx="2" fill="#2563EB" />
+    <rect x="18" y="29" width="16" height="4" rx="2" fill="#0891B2" />
+    <rect x="34" y="28" width="46" height="30" rx="12" fill="#E6F7FA" stroke="#0891B2" strokeWidth="2" />
+    <circle cx="48" cy="43" r="3" fill="#2563EB" />
+    <circle cx="57" cy="43" r="3" fill="#0891B2" />
+    <circle cx="66" cy="43" r="3" fill="#059669" />
   </svg>
 )
 
 export const EmptyDocsIllustration: React.FC = () => (
   <svg width="84" height="72" viewBox="0 0 84 72" fill="none" aria-hidden="true">
-    <rect x="18" y="8" width="44" height="52" rx="10" fill="#EDF2FE" stroke="#BFD0EC" strokeWidth="2" />
-    <rect x="24" y="14" width="44" height="50" rx="10" fill="#EAF9FC" stroke="#14B8D4" strokeWidth="2" />
-    <rect x="34" y="28" width="24" height="4" rx="2" fill="#09697D" />
-    <rect x="34" y="37" width="18" height="4" rx="2" fill="#14B8D4" />
-    <circle cx="64" cy="20" r="9" fill="#FFB423" />
-    <path d="M64 16V24M60 20H68" stroke="#14213D" strokeWidth="2" strokeLinecap="round" />
+    <rect x="18" y="8" width="44" height="52" rx="10" fill="#EBF1FE" stroke="#B5C6E6" strokeWidth="2" />
+    <rect x="24" y="14" width="44" height="50" rx="10" fill="#E6F7FA" stroke="#0891B2" strokeWidth="2" />
+    <rect x="34" y="28" width="24" height="4" rx="2" fill="#0B6078" />
+    <rect x="34" y="37" width="18" height="4" rx="2" fill="#0891B2" />
+    <circle cx="64" cy="20" r="9" fill="#F59E0B" />
+    <path d="M64 16V24M60 20H68" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
   </svg>
 )
 
 export const AllClearShieldIllustration: React.FC = () => (
   <svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true">
-    <circle cx="36" cy="36" r="32" fill="#EAF8F2" />
+    <circle cx="36" cy="36" r="32" fill="#E6F7F0" />
     <path
       d="M36 14 L54 21 V35 C54 46 46 54 36 58 C26 54 18 46 18 35 V21 L36 14 Z"
-      fill="#12A36F"
+      fill="#059669"
     />
     <path d="M29 36 L34 41 L44 30" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
@@ -153,11 +147,11 @@ export const AllClearShieldIllustration: React.FC = () => (
 
 export const EmptyLedgerIllustration: React.FC = () => (
   <svg width="84" height="60" viewBox="0 0 84 60" fill="none" aria-hidden="true">
-    <rect x="6" y="16" width="20" height="28" rx="6" fill="#EDF2FE" stroke="#2A5FE8" strokeWidth="2" />
-    <rect x="32" y="16" width="20" height="28" rx="6" fill="#EAF9FC" stroke="#14B8D4" strokeWidth="2" />
-    <rect x="58" y="16" width="20" height="28" rx="6" fill="#EAF8F2" stroke="#12A36F" strokeWidth="2" />
-    <line x1="26" y1="30" x2="32" y2="30" stroke="#4A5A78" strokeWidth="2" />
-    <line x1="52" y1="30" x2="58" y2="30" stroke="#4A5A78" strokeWidth="2" />
+    <rect x="6" y="16" width="20" height="28" rx="6" fill="#EBF1FE" stroke="#2563EB" strokeWidth="2" />
+    <rect x="32" y="16" width="20" height="28" rx="6" fill="#E6F7FA" stroke="#0891B2" strokeWidth="2" />
+    <rect x="58" y="16" width="20" height="28" rx="6" fill="#E6F7F0" stroke="#059669" strokeWidth="2" />
+    <line x1="26" y1="30" x2="32" y2="30" stroke="#435370" strokeWidth="2" />
+    <line x1="52" y1="30" x2="58" y2="30" stroke="#435370" strokeWidth="2" />
   </svg>
 )
 
