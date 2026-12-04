@@ -13,10 +13,12 @@ import {
   ArrowLeft,
   RefreshCw,
   Building2,
-  Sparkles,
-  Mic,
-  ShieldCheck,
+  Sun,
+  Moon,
 } from 'lucide-react'
+import { IconTile } from '../ui/IconTile'
+import { GuardChainIllustration } from '../ui/Illustrations'
+import { useTheme } from '../ui/useTheme'
 
 type AuthMode = 'signin' | 'signup' | 'confirm' | 'forgot' | 'reset-confirm'
 
@@ -61,6 +63,12 @@ export const LoginPage: React.FC = () => {
   const [authError, setAuthError] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const { theme, toggleTheme } = useTheme()
+
+  useEffect(() => {
+    document.title = mode === 'signup' ? 'Create Account — VaultRAG' : 'Sign In — VaultRAG'
+  }, [mode])
 
   useEffect(() => {
     if (resendCooldown <= 0) return
@@ -257,11 +265,11 @@ export const LoginPage: React.FC = () => {
   const headerText = {
     signin: {
       title: 'Welcome back',
-      subtitle: 'Sign in to open your encrypted workspace',
+      subtitle: 'Sign in to your workspace',
     },
     signup: {
       title: 'Create Account',
-      subtitle: 'Join your organization workspace in seconds',
+      subtitle: 'Set up your workspace login',
     },
     confirm: {
       title: 'Verify Your Email',
@@ -273,7 +281,7 @@ export const LoginPage: React.FC = () => {
     },
     'reset-confirm': {
       title: 'Set New Password',
-      subtitle: 'Enter the recovery code and choose a new password',
+      subtitle: 'Enter your recovery code and choose a new password',
     },
   }[mode]
 
@@ -282,64 +290,37 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="login-page-wrapper">
       <div className="login-split-shell">
-        {/* Left Minimal Visual Showcase Panel */}
-        <aside className="login-brand-panel" aria-label="VaultRAG Brand Canvas">
-          <div className="login-brand-grid" aria-hidden="true" />
-          <div className="login-aurora login-aurora-emerald" aria-hidden="true" />
-          <div className="login-aurora login-aurora-indigo" aria-hidden="true" />
-          <div className="login-aurora login-aurora-cyan" aria-hidden="true" />
-
+        {/* Left Clean Visual Canvas — no promotional paragraphs or footer clutter */}
+        <aside className="login-brand-panel" aria-label="VaultRAG Security Guard Chain">
           <div className="login-brand-logo-row">
-            <div className="brand-icon" style={{ width: 42, height: 42 }}>
-              <Shield size={22} />
-            </div>
-            <div>
-              <span className="login-brand-name">VaultRAG</span>
-              <span className="login-brand-tag">Zero-Trust AI Workspace</span>
-            </div>
+            <IconTile icon={Shield} hue="blue" size={20} boxSize={40} />
+            <span className="login-brand-name">VaultRAG</span>
           </div>
 
           <div className="login-visual-center">
-            <div className="vault-orb-stage" aria-hidden="true">
-              <div className="vault-orb-ring vault-orb-ring-outer" />
-              <div className="vault-orb-ring vault-orb-ring-inner" />
-              <div className="vault-orb-core">
-                <ShieldCheck size={42} strokeWidth={1.75} />
-              </div>
-              <span className="vault-float-pill pill-emerald">
-                <Lock size={12} />
-                Tenant Isolated
-              </span>
-              <span className="vault-float-pill pill-cyan">
-                <Mic size={12} />
-                EN · HI · Voice
-              </span>
-              <span className="vault-float-pill pill-violet">
-                <Sparkles size={12} />
-                Zero-Leak Guard
-              </span>
-            </div>
-
-            <h2 className="login-hero-heading">Private. Grounded. Instant.</h2>
-            <p className="login-hero-copy">
-              Access your organization&apos;s knowledge base with confidence.
-            </p>
-          </div>
-
-          <div className="login-brand-footer">
-            <span className="login-status-dot" />
-            <span>AWS KMS · Qdrant Cloud · Cognito Verified</span>
+            <GuardChainIllustration />
           </div>
         </aside>
 
         {/* Right Interactive Auth Canvas */}
         <main className="login-auth-pane">
+          <div className="login-top-controls">
+            <button
+              type="button"
+              className="btn-theme-toggle"
+              onClick={toggleTheme}
+              data-testid="btn-theme-toggle"
+              aria-label={theme === 'light' ? 'Switch to dim theme' : 'Switch to light theme'}
+            >
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+              <span>{theme === 'light' ? 'Dim' : 'Light'}</span>
+            </button>
+          </div>
+
           <div className="login-card">
             <div className="login-header">
               <div className="login-mobile-badge">
-                <div className="brand-icon" style={{ width: 40, height: 40 }}>
-                  <Shield size={20} />
-                </div>
+                <IconTile icon={Shield} hue="blue" size={20} boxSize={40} />
               </div>
               <h1>{headerText.title}</h1>
               <p>{headerText.subtitle}</p>

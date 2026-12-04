@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { QuarantinedDocument, getQuarantine } from '../../api/client'
 import { formatTimestamp } from '../../utils/format'
-import { FileWarning, AlertCircle, ShieldCheck, Tag } from 'lucide-react'
+import { FileWarning, AlertCircle, Tag } from 'lucide-react'
+import { AllClearShieldIllustration } from '../../ui/Illustrations'
 
 export const QuarantineTab: React.FC = () => {
   const [items, setItems] = useState<QuarantinedDocument[]>([])
@@ -48,10 +49,10 @@ export const QuarantineTab: React.FC = () => {
         </div>
       ) : items.length === 0 ? (
         <div className="empty-substate" data-testid="empty-quarantine-message">
-          <ShieldCheck size={28} color="var(--success)" />
-          <p style={{ margin: '0.5rem 0 0', fontWeight: 500 }}>No quarantined documents</p>
+          <AllClearShieldIllustration />
+          <p style={{ margin: '0.5rem 0 0', fontWeight: 600 }}>All clear: no quarantined documents</p>
           <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            All ingested content successfully cleared prompt injection checks.
+            Every uploaded document passed prompt-injection checks cleanly.
           </span>
         </div>
       ) : (
@@ -79,7 +80,7 @@ export const QuarantineTab: React.FC = () => {
                 </div>
 
                 {item.error && (
-                  <div style={{ background: 'rgba(239, 68, 68, 0.1)', padding: '0.5rem 0.75rem', borderRadius: 6, fontSize: '0.82rem', color: 'var(--danger)', marginBottom: '0.75rem' }}>
+                  <div className="error-alert" style={{ marginBottom: '0.75rem', padding: '0.5rem 0.75rem' }}>
                     <strong>Reason:</strong> {item.error}
                   </div>
                 )}

@@ -152,17 +152,8 @@ export const OverviewTab: React.FC = () => {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <div
-            style={{
-              background: assuranceReport && assuranceReport.summary.leaks === 0
-                ? 'rgba(16, 185, 129, 0.15)'
-                : 'rgba(6, 182, 212, 0.15)',
-              color: assuranceReport && assuranceReport.summary.leaks === 0
-                ? 'var(--status-ready)'
-                : 'var(--accent-primary)',
-              borderRadius: 8,
-              padding: 8,
-              display: 'flex',
-            }}
+            className={`icon-tile ${assuranceReport && assuranceReport.summary.leaks === 0 ? 'hue-green' : 'hue-aqua'}`}
+            style={{ width: 42, height: 42 }}
           >
             <ShieldCheck size={22} />
           </div>

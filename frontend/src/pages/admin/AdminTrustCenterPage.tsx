@@ -20,6 +20,7 @@ import { QuarantineTab } from './QuarantineTab'
 import { UsageTab } from './UsageTab'
 import { AssuranceTab } from './AssuranceTab'
 import { CertificateVerifyBox } from './CertificateVerifyBox'
+import { IconTile, HueName } from '../../ui/IconTile'
 
 type TabKey =
   | 'overview'
@@ -35,17 +36,18 @@ interface TabDef {
   key: TabKey
   label: string
   icon: LucideIcon
+  hue: HueName
 }
 
 const TABS: TabDef[] = [
-  { key: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { key: 'assurance', label: 'Assurance', icon: ShieldCheck },
-  { key: 'documents', label: 'Documents', icon: Files },
-  { key: 'audit', label: 'Audit', icon: ScrollText },
-  { key: 'gaps', label: 'Knowledge Gaps', icon: HelpCircle },
-  { key: 'policies', label: 'Policies', icon: Sliders },
-  { key: 'quarantine', label: 'Quarantine', icon: FileWarning },
-  { key: 'usage', label: 'Usage', icon: BarChart3 },
+  { key: 'overview', label: 'Overview', icon: LayoutDashboard, hue: 'blue' },
+  { key: 'assurance', label: 'Assurance', icon: ShieldCheck, hue: 'green' },
+  { key: 'documents', label: 'Documents', icon: Files, hue: 'aqua' },
+  { key: 'audit', label: 'Audit', icon: ScrollText, hue: 'blue' },
+  { key: 'gaps', label: 'Knowledge Gaps', icon: HelpCircle, hue: 'sunshine' },
+  { key: 'policies', label: 'Policies', icon: Sliders, hue: 'pink' },
+  { key: 'quarantine', label: 'Quarantine', icon: FileWarning, hue: 'coral' },
+  { key: 'usage', label: 'Usage', icon: BarChart3, hue: 'aqua' },
 ]
 
 export const AdminTrustCenterPage: React.FC = () => {
@@ -57,12 +59,10 @@ export const AdminTrustCenterPage: React.FC = () => {
       {/* Page Header */}
       <div className="trust-center-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <div className="brand-icon" style={{ width: 36, height: 36 }}>
-              <ShieldCheck size={20} />
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+            <IconTile icon={ShieldCheck} hue="green" size={20} boxSize={42} />
             <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700 }}>
-              Trust Center & Governance
+              Trust Center &amp; Governance
             </h1>
           </div>
           <p style={{ margin: '0.35rem 0 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
@@ -102,7 +102,7 @@ export const AdminTrustCenterPage: React.FC = () => {
               aria-selected={isActive}
               aria-controls={`panel-${tab.key}`}
               id={`tab-${tab.key}`}
-              className={`trust-tab-button ${isActive ? 'active' : ''}`}
+              className={`trust-tab-button tab-hue-${tab.hue} ${isActive ? 'active' : ''}`}
               onClick={() => setActiveTab(tab.key)}
               data-testid={`tab-${tab.key}`}
             >

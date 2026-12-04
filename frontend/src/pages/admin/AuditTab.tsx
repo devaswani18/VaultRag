@@ -19,6 +19,27 @@ import {
   Anchor,
 } from 'lucide-react'
 import { formatTimestamp } from '../../utils/format'
+import { EmptyLedgerIllustration } from '../../ui/Illustrations'
+
+function getActionCategoryClass(action: string): string {
+  const lower = action.toLowerCase()
+  if (lower.includes('erasure') || lower.includes('delete') || lower.includes('quarantine') || lower.includes('block')) {
+    return 'badge-danger'
+  }
+  if (lower.includes('query') || lower.includes('chat')) {
+    return 'badge-blue'
+  }
+  if (lower.includes('doc') || lower.includes('ingest') || lower.includes('upload')) {
+    return 'badge-info'
+  }
+  if (lower.includes('policy') || lower.includes('gap')) {
+    return 'badge-warning'
+  }
+  if (lower.includes('auth') || lower.includes('acl') || lower.includes('login')) {
+    return 'badge-pink'
+  }
+  return 'badge-success'
+}
 
 export const AuditTab: React.FC = () => {
   const [records, setRecords] = useState<AuditRecord[]>([])
@@ -180,8 +201,8 @@ export const AuditTab: React.FC = () => {
           >
             {verification.valid ? (
               <>
-                <ShieldCheck size={18} />
-                <span>chain intact {verification.checked} records</span>
+                <ShieldCheck size={18} className="check-pop-icon" />
+                <span className="ledger-pulse-text">chain intact {verification.checked} records</span>
               </>
             ) : (
               <>
@@ -252,21 +273,24 @@ export const AuditTab: React.FC = () => {
             ) : records.length === 0 ? (
               <tr>
                 <td colSpan={8} className="empty-state" data-testid="empty-audit-message">
-                  No audit records match the selected filters.
+                  <div className="empty-state-stack">
+                    <EmptyLedgerIllustration />
+                    <p>No audit records match the selected filters.</p>
+                  </div>
                 </td>
               </tr>
             ) : (
               records.map((r) => (
                 <tr key={r.seq} data-testid={`audit-row-${r.seq}`}>
-                  <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>#{r.seq}</td>
+                  <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>#{r.seq}</td>
                   <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                     {formatTimestamp(r.ts, '—')}
                   </td>
                   <td>
-                    <span style={{ fontSize: '0.85rem', fontFamily: 'monospace' }}>{r.actor}</span>
+                    <span style={{ fontSize: '0.85rem', fontFamily: 'var(--font-mono)' }}>{r.actor}</span>
                   </td>
                   <td>
-                    <span className="badge badge-info" style={{ fontFamily: 'monospace' }}>
+                    <span className={`badge ${getActionCategoryClass(r.action)}`} style={{ fontFamily: 'var(--font-mono)' }}>
                       {r.action}
                     </span>
                   </td>

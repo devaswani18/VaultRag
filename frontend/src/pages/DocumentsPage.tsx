@@ -21,8 +21,15 @@ import {
   Download,
   ShieldCheck,
   MessageSquare,
+  Files,
 } from 'lucide-react'
 import { formatTimestamp } from '../utils/format'
+import { IconTile } from '../ui/IconTile'
+import {
+  ConfettiBurst,
+  EmptyDocsIllustration,
+  UploadProgressRing,
+} from '../ui/Illustrations'
 
 const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp']
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024 // 10 MB limit
@@ -60,15 +67,23 @@ export const DocumentsPage: React.FC = () => {
   const [isDeleting, setIsDeleting] = useState<boolean>(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [activeCertificate, setActiveCertificate] = useState<ErasureCertificate | null>(null)
+  const [readyNotice, setReadyNotice] = useState<string | null>(null)
+  const [certStampKey, setCertStampKey] = useState<number>(0)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const isMountedRef = useRef<boolean>(true)
+  const prevStatusMapRef = useRef<Record<string, string>>({})
 
   // Load documents
   const loadDocuments = useCallback(async () => {
     try {
       const docs = await listDocuments()
       if (isMountedRef.current) {
+        const nextMap: Record<string, string> = {}
+        docs.forEach((d) => {
+          nextMap[d.id] = d.status
+        })
+        prevStatusMapRef.current = nextMap
         setDocuments(docs)
         setFetchError(null)
       }
@@ -106,6 +121,18 @@ export const DocumentsPage: React.FC = () => {
       try {
         const updated = await listDocuments()
         if (isMountedRef.current) {
+          const prevMap = prevStatusMapRef.current
+          const newlyReady = updated.find(
+            (d) => d.status === 'READY' && prevMap[d.id] && prevMap[d.id] !== 'READY'
+          )
+          const nextMap: Record<string, string> = {}
+          updated.forEach((d) => {
+            nextMap[d.id] = d.status
+          })
+          prevStatusMapRef.current = nextMap
+          if (newlyReady) {
+            setReadyNotice(`Nice, "${newlyReady.filename}" is ready to chat with.`)
+          }
           setDocuments(updated)
         }
       } catch {
@@ -289,6 +316,7 @@ export const DocumentsPage: React.FC = () => {
   }
 
   const handleDownloadCertificate = (cert: ErasureCertificate) => {
+    setCertStampKey((k) => k + 1)
     const blob = new Blob([JSON.stringify(cert, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -319,11 +347,14 @@ export const DocumentsPage: React.FC = () => {
   return (
     <div className="documents-page">
       <div className="page-title-row">
-        <div>
-          <h1>Tenant Documents</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: '0.25rem' }}>
-            Upload, scope access permissions, and verify cryptographic ingestion status across your vault
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <IconTile icon={Files} hue="aqua" size={20} boxSize={42} />
+          <div>
+            <h1>Tenant Documents</h1>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: '0.2rem' }}>
+              Upload files, set access permissions, and track indexing status
+            </p>
+          </div>
         </div>
         <button
           onClick={loadDocuments}
@@ -372,6 +403,24 @@ export const DocumentsPage: React.FC = () => {
           <div className="kpi-subtext">Blocked by injection firewall</div>
         </div>
       </div>
+
+      {readyNotice && (
+        <div className="success-banner ready-celebrate-banner" role="status" aria-live="polite">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', position: 'relative' }}>
+            <CheckCircle2 size={18} className="check-pop-icon" />
+            <span>{readyNotice}</span>
+            <ConfettiBurst active />
+          </div>
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={() => setReadyNotice(null)}
+            aria-label="Dismiss notification"
+          >
+            &times;
+          </button>
+        </div>
+      )}
 
       {fetchError && (
         <div className="error-banner" data-testid="fetch-error-banner">
@@ -469,17 +518,20 @@ export const DocumentsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Progress bar */}
+          {/* Progress ring & bar */}
           {uploadProgress !== null && (
-            <div className="progress-container" data-testid="upload-progress-container">
-              <div className="progress-bar-bg">
-                <div
-                  className="progress-bar-fill"
-                  style={{ width: `${uploadProgress}%` }}
-                  data-testid="upload-progress-bar"
-                />
+            <div className="progress-container upload-progress-row" data-testid="upload-progress-container">
+              <UploadProgressRing progress={uploadProgress} />
+              <div style={{ flex: 1 }}>
+                <div className="progress-bar-bg">
+                  <div
+                    className="progress-bar-fill"
+                    style={{ width: `${uploadProgress}%` }}
+                    data-testid="upload-progress-bar"
+                  />
+                </div>
+                <div className="progress-text">{uploadProgress}% uploaded</div>
               </div>
-              <div className="progress-text">{uploadProgress}% uploaded</div>
             </div>
           )}
 
@@ -539,7 +591,17 @@ export const DocumentsPage: React.FC = () => {
             {documents.length === 0 ? (
               <tr>
                 <td colSpan={6} className="empty-state" data-testid="empty-docs-message">
-                  {isLoadingDocs ? 'Loading documents...' : 'No documents ingested yet.'}
+                  {isLoadingDocs ? (
+                    'Loading documents...'
+                  ) : (
+                    <div className="empty-state-stack">
+                      <EmptyDocsIllustration />
+                      <p>No documents ingested yet.</p>
+                      <span className="empty-state-sub">
+                        Drop a PDF, Word file, text note, or scanned image above to get started.
+                      </span>
+                    </div>
+                  )}
                 </td>
               </tr>
             ) : (
@@ -681,11 +743,15 @@ export const DocumentsPage: React.FC = () => {
       {activeCertificate && (
         <div className="modal-backdrop" data-testid="certificate-modal">
           <div className="modal-card" style={{ maxWidth: 540 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', color: 'var(--success)' }}>
-              <ShieldCheck size={28} />
+            <div
+              key={certStampKey}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', color: 'var(--hue-green-text)' }}
+              className={certStampKey > 0 ? 'cert-stamp-pop' : ''}
+            >
+              <IconTile icon={ShieldCheck} hue="green" size={22} boxSize={42} />
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 600 }}>Certificate of Erasure</h3>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Cryptographically verified & signed</span>
+                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700 }}>Certificate of Erasure</h3>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Cryptographically verified &amp; signed</span>
               </div>
             </div>
 

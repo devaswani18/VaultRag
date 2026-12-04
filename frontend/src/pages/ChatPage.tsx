@@ -38,6 +38,8 @@ import {
   Clock,
   Zap,
 } from 'lucide-react'
+import { IconTile } from '../ui/IconTile'
+import { EmptyChatIllustration } from '../ui/Illustrations'
 
 const STARTER_PROMPTS = [
   'Summarize our employee leave policy',
@@ -686,8 +688,8 @@ export const ChatPage: React.FC = () => {
             {conversations.length > 0 && (
               <button
                 type="button"
-                className="btn-secondary"
-                style={{ width: '100%', fontSize: '0.78rem', padding: '0.3rem 0.6rem', color: 'var(--status-failed)' }}
+                className="btn-secondary btn-clear-history-danger"
+                style={{ width: '100%', fontSize: '0.78rem', padding: '0.3rem 0.6rem' }}
                 onClick={() => setShowClearConfirm(true)}
                 data-testid="btn-clear-all-history"
               >
@@ -701,11 +703,14 @@ export const ChatPage: React.FC = () => {
       {/* Main Chat Area */}
       <div className="chat-layout" style={{ flex: 1, minWidth: 0 }}>
         <div className="page-title-row" style={{ marginBottom: '0.75rem' }}>
-          <div>
-            <h1>Knowledge Vault Query</h1>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-              Multi-tenant RAG with grounded answer generation, faithfulness scoring and Trust Layer
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <IconTile icon={Bot} hue="blue" size={20} boxSize={42} />
+            <div>
+              <h1>Knowledge Vault Query</h1>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                Grounded multi-tenant search across your authorized documents
+              </p>
+            </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -880,32 +885,40 @@ export const ChatPage: React.FC = () => {
                   )}
                 </div>
 
-                {/* Plain text rendering ONLY */}
+                {/* Trust-ribbon styled bubble */}
                 <div
-                  className={`message-bubble ${isAbstained ? 'message-abstained' : ''}`}
+                  className={`message-bubble ${isAbstained ? 'message-abstained trust-ribbon-coral' : msg.sender === 'assistant' && msg.trust ? (isPartial ? 'trust-ribbon-sunshine' : msg.trust.score >= 0.8 ? 'trust-ribbon-green' : 'trust-ribbon-sunshine') : ''}`}
                   data-testid={isAbstained ? 'message-abstained' : 'message-bubble'}
                   style={{ whiteSpace: 'pre-wrap' }}
                 >
+                  {msg.id === 'msg-welcome' && messages.length === 1 && (
+                    <div className="welcome-illustration-wrap">
+                      <EmptyChatIllustration />
+                    </div>
+                  )}
                   {msg.text}
                 </div>
 
                 {/* Starter Prompt Suggestions on fresh chat */}
                 {msg.id === 'msg-welcome' && messages.length === 1 && (
                   <div className="starter-prompts-row" data-testid="starter-prompts-row">
-                    {STARTER_PROMPTS.map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        className="starter-prompt-chip"
-                        onClick={() => {
-                          setQuestion(prompt)
-                          textareaRef.current?.focus()
-                        }}
-                      >
-                        <Sparkles size={12} color="var(--accent-primary-hover)" />
-                        <span>{prompt}</span>
-                      </button>
-                    ))}
+                    {STARTER_PROMPTS.map((prompt, pIdx) => {
+                      const chipHue = ['blue', 'aqua', 'green', 'pink'][pIdx % 4]
+                      return (
+                        <button
+                          key={prompt}
+                          type="button"
+                          className={`starter-prompt-chip chip-hue-${chipHue}`}
+                          onClick={() => {
+                            setQuestion(prompt)
+                            textareaRef.current?.focus()
+                          }}
+                        >
+                          <Sparkles size={13} />
+                          <span>{prompt}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
 
@@ -1121,9 +1134,11 @@ export const ChatPage: React.FC = () => {
                           >
                           <div className="source-item-header">
                             <span className="source-filename" data-testid="source-filename">
-                              <FileText size={12} style={{ display: 'inline', marginRight: 4 }} />
-                              {src.filename}
-                              {src.page !== null && ` (p. ${src.page})`}
+                              <IconTile icon={FileText} hue="aqua" size={13} boxSize={26} />
+                              <span>
+                                {src.filename}
+                                {src.page !== null && ` (p. ${src.page})`}
+                              </span>
                             </span>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                               {src.match_type && (
@@ -1161,9 +1176,13 @@ export const ChatPage: React.FC = () => {
             <div className="chat-message assistant" data-testid="chat-loading-indicator">
               <div
                 className="message-bubble"
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}
               >
-                <span className="spinner spinner-dark" />
+                <span className="typing-dots" aria-hidden="true">
+                  <span className="typing-dot dot-blue" />
+                  <span className="typing-dot dot-aqua" />
+                  <span className="typing-dot dot-green" />
+                </span>
                 <span style={{ color: 'var(--text-secondary)' }}>
                   Searching vault and generating grounded answer...
                 </span>

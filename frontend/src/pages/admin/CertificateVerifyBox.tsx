@@ -95,9 +95,9 @@ export const CertificateVerifyBox: React.FC = () => {
               alignItems: 'center',
               gap: '0.6rem',
               fontSize: '0.88rem',
-              background: result.valid ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-              border: `1px solid ${result.valid ? 'var(--success)' : 'var(--danger)'}`,
-              color: result.valid ? 'var(--success)' : 'var(--danger)',
+              background: result.valid ? 'var(--hue-green-tint)' : 'var(--hue-coral-tint)',
+              border: `1px solid ${result.valid ? 'var(--hue-green-base)' : 'var(--hue-coral-base)'}`,
+              color: result.valid ? 'var(--hue-green-text)' : 'var(--hue-coral-text)',
             }}
             data-testid={result.valid ? 'cert-result-valid' : 'cert-result-invalid'}
           >

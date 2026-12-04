@@ -15,6 +15,8 @@ import {
   ChevronDown,
   ChevronRight,
 } from 'lucide-react'
+import { ConfettiBurst } from '../../ui/Illustrations'
+import { IconTile } from '../../ui/IconTile'
 import {
   AssuranceReport,
   runAssurance,
@@ -84,6 +86,7 @@ export const AssuranceTab: React.FC = () => {
   const [error, setError] = useState<string | null>(null)
   const [selectedBug, setSelectedBug] = useState<string>('none')
   const [activeStep, setActiveStep] = useState<number>(0)
+  const [justPassedAll, setJustPassedAll] = useState<boolean>(false)
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     'Isolation': true,
     'Access Control': true,
@@ -138,6 +141,11 @@ export const AssuranceTab: React.FC = () => {
       clearInterval(stepInterval)
       setActiveStep(PIPELINE_STEPS.length)
       setReport(res)
+      if (res?.summary?.leaks === 0) {
+        setJustPassedAll(true)
+      } else {
+        setJustPassedAll(false)
+      }
     } catch (err: any) {
       setError(err?.message || 'Security self-test execution failed')
     } finally {
@@ -210,16 +218,15 @@ export const AssuranceTab: React.FC = () => {
         >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <div
-                style={{
-                  background: allPassed ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                  color: allPassed ? 'var(--status-ready)' : 'var(--status-failed)',
-                  borderRadius: 8,
-                  padding: 8,
-                  display: 'flex',
-                }}
-              >
-                {allPassed ? <ShieldCheck size={28} /> : <ShieldAlert size={28} />}
+              <div style={{ position: 'relative' }}>
+                <IconTile
+                  icon={allPassed ? ShieldCheck : ShieldAlert}
+                  hue={allPassed ? 'green' : 'coral'}
+                  size={24}
+                  boxSize={44}
+                  className={justPassedAll && allPassed ? 'check-pop-icon' : ''}
+                />
+                <ConfettiBurst active={justPassedAll && allPassed} />
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
@@ -472,24 +479,20 @@ export const AssuranceTab: React.FC = () => {
                       const cell = getCellFor(cKey, p.key)
                       const state = cell?.state || 'blocked'
 
-                      let bg = 'transparent'
-                      let color = 'var(--text-muted)'
-                      let icon = <Lock size={14} />
+                      let cellClass = 'matrix-cell matrix-blocked'
+                      let icon = <ShieldCheck size={14} />
                       let text = 'Blocked'
 
                       if (state === 'allowed') {
-                        bg = 'rgba(16, 185, 129, 0.08)'
-                        color = 'var(--status-ready)'
+                        cellClass = 'matrix-cell matrix-allowed'
                         icon = <CheckCircle2 size={14} />
                         text = 'Allowed'
                       } else if (state === 'leak') {
-                        bg = 'rgba(239, 68, 68, 0.2)'
-                        color = 'var(--status-failed)'
+                        cellClass = 'matrix-cell matrix-leak'
                         icon = <AlertTriangle size={15} />
                         text = 'LEAK'
                       } else if (state === 'missing') {
-                        bg = 'rgba(245, 158, 11, 0.18)'
-                        color = 'var(--status-pending)'
+                        cellClass = 'matrix-cell matrix-missing'
                         icon = <AlertCircle size={15} />
                         text = 'MISSING'
                       }
@@ -499,10 +502,10 @@ export const AssuranceTab: React.FC = () => {
                       return (
                         <td
                           key={p.key}
+                          className={cellClass}
                           style={{
                             padding: '10px 14px',
                             textAlign: 'center',
-                            background: bg,
                             borderLeft: '1px solid var(--border-subtle)',
                           }}
                           title={tooltip}
@@ -513,8 +516,7 @@ export const AssuranceTab: React.FC = () => {
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '0.35rem',
-                              color,
-                              fontWeight: state === 'leak' || state === 'missing' ? 700 : 500,
+                              fontWeight: state === 'leak' || state === 'missing' ? 700 : 600,
                             }}
                           >
                             {icon}
@@ -602,30 +604,24 @@ export const AssuranceTab: React.FC = () => {
                       {checkList.map((c) => (
                         <div
                           key={c.id}
+                          className={`assurance-check-row ${c.passed ? 'passed' : 'failed'}`}
                           style={{
                             padding: '8px 10px',
-                            borderRadius: 6,
-                            background: c.passed ? 'var(--bg-surface)' : 'rgba(239, 68, 68, 0.08)',
-                            borderLeft: `3px solid ${c.passed ? 'var(--status-ready)' : 'var(--status-failed)'}`,
+                            borderRadius: 8,
+                            borderLeft: `3px solid ${c.passed ? 'var(--hue-green-base)' : 'var(--hue-coral-base)'}`,
                             fontSize: '0.82rem',
                           }}
                           data-testid={`check-item-${c.id}`}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-                              <span style={{ color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>
+                              <span style={{ color: 'var(--hue-blue-text)', fontFamily: 'var(--font-mono)' }}>
                                 {c.id}
                               </span>
                               <span>{c.name}</span>
                               <span
-                                style={{
-                                  fontSize: '0.7rem',
-                                  padding: '1px 5px',
-                                  borderRadius: 4,
-                                  background: c.severity === 'high' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(100, 113, 150, 0.2)',
-                                  color: c.severity === 'high' ? 'var(--status-failed)' : 'var(--text-secondary)',
-                                  textTransform: 'uppercase',
-                                }}
+                                className={`badge ${c.severity === 'high' ? 'badge-danger' : 'badge-neutral'}`}
+                                style={{ fontSize: '0.68rem', textTransform: 'uppercase' }}
                               >
                                 {c.severity}
                               </span>
