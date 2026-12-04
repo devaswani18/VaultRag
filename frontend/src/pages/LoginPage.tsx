@@ -12,9 +12,10 @@ import {
   EyeOff,
   ArrowLeft,
   RefreshCw,
+  Building2,
+  Sparkles,
+  Mic,
   ShieldCheck,
-  Fingerprint,
-  FileLock2,
 } from 'lucide-react'
 
 type AuthMode = 'signin' | 'signup' | 'confirm' | 'forgot' | 'reset-confirm'
@@ -256,23 +257,23 @@ export const LoginPage: React.FC = () => {
   const headerText = {
     signin: {
       title: 'Welcome back',
-      subtitle: 'Sign in to access your tenant-isolated knowledge vault',
+      subtitle: 'Sign in to open your encrypted workspace',
     },
     signup: {
-      title: 'Create Vault Account',
-      subtitle: 'Register with your email to receive a VaultRAG verification code',
+      title: 'Create Account',
+      subtitle: 'Join your organization workspace in seconds',
     },
     confirm: {
       title: 'Verify Your Email',
-      subtitle: 'Check your inbox for your VaultRAG verification code',
+      subtitle: 'Enter the 6-digit code sent to your inbox',
     },
     forgot: {
       title: 'Reset Password',
-      subtitle: 'Enter your email to receive a password recovery code',
+      subtitle: 'Enter your email for a recovery code',
     },
     'reset-confirm': {
       title: 'Set New Password',
-      subtitle: 'Enter the recovery code from your email and choose a new password',
+      subtitle: 'Enter the recovery code and choose a new password',
     },
   }[mode]
 
@@ -281,70 +282,68 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="login-page-wrapper">
       <div className="login-split-shell">
-        {/* Left Feature Showcase Panel */}
-        <aside className="login-brand-panel" aria-label="VaultRAG Platform Highlights">
-          <div className="login-brand-top">
-            <div className="login-brand-logo-row">
-              <div className="brand-icon" style={{ width: 40, height: 40 }}>
-                <Shield size={22} />
+        {/* Left Minimal Visual Showcase Panel */}
+        <aside className="login-brand-panel" aria-label="VaultRAG Brand Canvas">
+          <div className="login-brand-grid" aria-hidden="true" />
+          <div className="login-aurora login-aurora-emerald" aria-hidden="true" />
+          <div className="login-aurora login-aurora-indigo" aria-hidden="true" />
+          <div className="login-aurora login-aurora-cyan" aria-hidden="true" />
+
+          <div className="login-brand-logo-row">
+            <div className="brand-icon" style={{ width: 42, height: 42 }}>
+              <Shield size={22} />
+            </div>
+            <div>
+              <span className="login-brand-name">VaultRAG</span>
+              <span className="login-brand-tag">Zero-Trust AI Workspace</span>
+            </div>
+          </div>
+
+          <div className="login-visual-center">
+            <div className="vault-orb-stage" aria-hidden="true">
+              <div className="vault-orb-ring vault-orb-ring-outer" />
+              <div className="vault-orb-ring vault-orb-ring-inner" />
+              <div className="vault-orb-core">
+                <ShieldCheck size={42} strokeWidth={1.75} />
               </div>
-              <div>
-                <span className="login-brand-name">VaultRAG</span>
-                <span className="login-brand-tag">Zero-Trust Enterprise RAG</span>
-              </div>
+              <span className="vault-float-pill pill-emerald">
+                <Lock size={12} />
+                Tenant Isolated
+              </span>
+              <span className="vault-float-pill pill-cyan">
+                <Mic size={12} />
+                EN · HI · Voice
+              </span>
+              <span className="vault-float-pill pill-violet">
+                <Sparkles size={12} />
+                Zero-Leak Guard
+              </span>
             </div>
 
-            <h2 className="login-hero-heading">
-              Enterprise document intelligence without leaking a single byte.
-            </h2>
+            <h2 className="login-hero-heading">Private. Grounded. Instant.</h2>
             <p className="login-hero-copy">
-              Every query and document upload runs inside a strict tenant-scoped security boundary
-              with automated PII redaction, injection firewalls, and tamper-evident audit trails.
+              Access your organization&apos;s knowledge base with confidence.
             </p>
           </div>
 
-          <div className="login-pillar-list">
-            <div className="login-pillar-item">
-              <div className="login-pillar-icon">
-                <FileLock2 size={18} />
-              </div>
-              <div>
-                <strong>Hard Tenant &amp; Role Isolation</strong>
-                <span>Qdrant metadata filters + document ACLs enforce strict access boundaries.</span>
-              </div>
-            </div>
-            <div className="login-pillar-item">
-              <div className="login-pillar-icon">
-                <ShieldCheck size={18} />
-              </div>
-              <div>
-                <strong>Live Injection Firewall &amp; PII Masking</strong>
-                <span>Automatically quarantines poisoned files and scrubs Aadhaar, PAN, cards &amp; emails.</span>
-              </div>
-            </div>
-            <div className="login-pillar-item">
-              <div className="login-pillar-icon">
-                <Fingerprint size={18} />
-              </div>
-              <div>
-                <strong>Cryptographic Audit Ledger</strong>
-                <span>SHA-256 hashchain records with HMAC-signed erasure certificates.</span>
-              </div>
-            </div>
+          <div className="login-brand-footer">
+            <span className="login-status-dot" />
+            <span>AWS KMS · Qdrant Cloud · Cognito Verified</span>
           </div>
         </aside>
 
-        {/* Right Interactive Auth Card */}
-        <div className="login-card">
-          <div className="login-header">
-            <div className="login-mobile-badge">
-              <div className="brand-icon" style={{ width: 38, height: 38 }}>
-                <Shield size={20} />
+        {/* Right Interactive Auth Canvas */}
+        <main className="login-auth-pane">
+          <div className="login-card">
+            <div className="login-header">
+              <div className="login-mobile-badge">
+                <div className="brand-icon" style={{ width: 40, height: 40 }}>
+                  <Shield size={20} />
+                </div>
               </div>
+              <h1>{headerText.title}</h1>
+              <p>{headerText.subtitle}</p>
             </div>
-            <h1>{headerText.title}</h1>
-            <p>{headerText.subtitle}</p>
-          </div>
 
           {/* Tab switcher for Sign In / Sign Up */}
           {(mode === 'signin' || mode === 'signup') && (
@@ -391,7 +390,7 @@ export const LoginPage: React.FC = () => {
               <div className="demo-accounts-pills">
                 <button
                   type="button"
-                  className="demo-pill-btn"
+                  className="demo-pill-btn demo-pill-emerald"
                   onClick={() => fillDemoAccount('admin@acme.example.com')}
                   data-testid="fill-acme-admin"
                 >
@@ -399,7 +398,7 @@ export const LoginPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  className="demo-pill-btn"
+                  className="demo-pill-btn demo-pill-cyan"
                   onClick={() => fillDemoAccount('employee@acme.example.com')}
                   data-testid="fill-acme-employee"
                 >
@@ -407,7 +406,7 @@ export const LoginPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  className="demo-pill-btn"
+                  className="demo-pill-btn demo-pill-violet"
                   onClick={() => fillDemoAccount('admin@globex.example.com')}
                   data-testid="fill-globex-admin"
                 >
@@ -510,37 +509,45 @@ export const LoginPage: React.FC = () => {
           {/* Form: Sign Up */}
           {mode === 'signup' && (
             <form onSubmit={handleSignUpSubmit} noValidate>
-              <div className="form-group">
-                <label htmlFor="signup-email">Email Address</label>
-                <input
-                  id="signup-email"
-                  type="email"
-                  className="form-input"
-                  placeholder="name@company.com"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value)
-                    if (emailError) setEmailError(null)
-                  }}
-                  disabled={isSubmitting}
-                  autoComplete="email"
-                  data-testid="input-signup-email"
-                />
-                {emailError && <p className="field-error">{emailError}</p>}
-              </div>
+              <div className="signup-two-col">
+                <div className="form-group">
+                  <label htmlFor="signup-email">
+                    <Mail size={13} className="label-icon" />
+                    Work Email
+                  </label>
+                  <input
+                    id="signup-email"
+                    type="email"
+                    className="form-input"
+                    placeholder="name@company.com"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value)
+                      if (emailError) setEmailError(null)
+                    }}
+                    disabled={isSubmitting}
+                    autoComplete="email"
+                    data-testid="input-signup-email"
+                  />
+                  {emailError && <p className="field-error">{emailError}</p>}
+                </div>
 
-              <div className="form-group">
-                <label htmlFor="signup-tenant">Tenant Workspace ID</label>
-                <input
-                  id="signup-tenant"
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. acme or globex"
-                  value={tenantId}
-                  onChange={(e) => setTenantId(e.target.value)}
-                  disabled={isSubmitting}
-                  data-testid="input-signup-tenant"
-                />
+                <div className="form-group">
+                  <label htmlFor="signup-tenant">
+                    <Building2 size={13} className="label-icon" />
+                    Workspace ID
+                  </label>
+                  <input
+                    id="signup-tenant"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. acme or globex"
+                    value={tenantId}
+                    onChange={(e) => setTenantId(e.target.value)}
+                    disabled={isSubmitting}
+                    data-testid="input-signup-tenant"
+                  />
+                </div>
               </div>
 
               <div className="form-group">
@@ -571,7 +578,7 @@ export const LoginPage: React.FC = () => {
                 </div>
                 {passwordError && <p className="field-error">{passwordError}</p>}
 
-                {/* Live Password Strength Checklist */}
+                {/* Compact Live Password Strength Checklist */}
                 {password.length > 0 && (
                   <div className="password-checklist" data-testid="password-checklist">
                     {passwordChecks.map((check) => (
@@ -589,7 +596,7 @@ export const LoginPage: React.FC = () => {
 
               <button
                 type="submit"
-                className="btn-primary"
+                className="btn-primary btn-signup-accent"
                 disabled={isSubmitting}
                 data-testid="btn-signup-submit"
               >
@@ -601,7 +608,7 @@ export const LoginPage: React.FC = () => {
                 ) : (
                   <>
                     <UserPlus size={16} />
-                    <span>Create Account &amp; Send Verification Email</span>
+                    <span>Create Account</span>
                   </>
                 )}
               </button>
@@ -815,7 +822,8 @@ export const LoginPage: React.FC = () => {
               </div>
             </form>
           )}
-        </div>
+          </div>
+        </main>
       </div>
     </div>
   )
