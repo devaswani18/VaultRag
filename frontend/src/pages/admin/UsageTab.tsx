@@ -108,11 +108,11 @@ export const UsageTab: React.FC = () => {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.8rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--accent-primary)', display: 'inline-block' }} />
+              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--hue-blue-base)', display: 'inline-block' }} />
               <span>Queries</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--accent-secondary)', display: 'inline-block' }} />
+              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--hue-green-base)', display: 'inline-block' }} />
               <span>Cache Hits</span>
             </div>
           </div>
@@ -191,7 +191,7 @@ export const UsageTab: React.FC = () => {
                         y={chartPaddingTop}
                         width={totalBarWidth + 6}
                         height={usableHeight}
-                        fill="rgba(16, 185, 129, 0.12)"
+                        fill="var(--hue-aqua-tint)"
                         rx="4"
                       />
                     )}
@@ -202,7 +202,7 @@ export const UsageTab: React.FC = () => {
                       y={qY}
                       width={8}
                       height={Math.max(2, qHeight)}
-                      fill={isHovered ? 'var(--accent-primary-hover)' : 'var(--accent-primary)'}
+                      fill={isHovered ? 'var(--hue-blue-deep)' : 'var(--hue-blue-base)'}
                       rx="2"
                     />
 
@@ -212,7 +212,7 @@ export const UsageTab: React.FC = () => {
                       y={hY}
                       width={8}
                       height={Math.max(2, hHeight)}
-                      fill="var(--accent-secondary)"
+                      fill={isHovered ? 'var(--hue-green-deep)' : 'var(--hue-green-base)'}
                       rx="2"
                     />
 

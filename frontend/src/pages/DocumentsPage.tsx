@@ -346,7 +346,7 @@ export const DocumentsPage: React.FC = () => {
 
   return (
     <div className="documents-page">
-      <div className="page-title-row">
+      <div className="page-title-row page-hero-banner banner-hue-aqua">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <IconTile icon={Files} hue="aqua" size={20} boxSize={42} />
           <div>

@@ -702,7 +702,7 @@ export const ChatPage: React.FC = () => {
 
       {/* Main Chat Area */}
       <div className="chat-layout" style={{ flex: 1, minWidth: 0 }}>
-        <div className="page-title-row" style={{ marginBottom: '0.75rem' }}>
+        <div className="page-title-row page-hero-banner banner-hue-blue" style={{ marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <IconTile icon={Bot} hue="blue" size={20} boxSize={42} />
             <div>

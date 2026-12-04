@@ -2,7 +2,7 @@ import React, { Suspense, lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, ProtectedRoute, AdminRoute } from './auth'
 import { Layout } from './components/Layout'
-import { ChatPage, DocumentsPage, LoginPage } from './pages'
+import { ChatPage, DocumentsPage, LoginPage, StartPage } from './pages'
 import { ThemeProvider } from './ui/ThemeContext'
 
 const LazyAdminTrustCenterPage = lazy(() =>
@@ -17,23 +17,22 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <AuthProvider>
           <Routes>
+            <Route path="/" element={<StartPage />} />
             <Route path="/login" element={<LoginPage />} />
 
             {/* Protected Application Routes */}
             <Route
-              path="/"
               element={
                 <ProtectedRoute>
                   <Layout />
                 </ProtectedRoute>
               }
             >
-              <Route index element={<Navigate to="/chat" replace />} />
-              <Route path="chat" element={<ChatPage />} />
-              <Route path="chat/:conversationId" element={<ChatPage />} />
-              <Route path="documents" element={<DocumentsPage />} />
+              <Route path="/chat" element={<ChatPage />} />
+              <Route path="/chat/:conversationId" element={<ChatPage />} />
+              <Route path="/documents" element={<DocumentsPage />} />
               <Route
-                path="admin"
+                path="/admin"
                 element={
                   <AdminRoute>
                     <Suspense

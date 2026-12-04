@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import {
   Shield,
@@ -305,6 +305,10 @@ export const LoginPage: React.FC = () => {
         {/* Right Interactive Auth Canvas */}
         <main className="login-auth-pane">
           <div className="login-top-controls">
+            <Link to="/" className="link-inline-btn" data-testid="link-back-start">
+              <ArrowLeft size={15} />
+              <span>Overview</span>
+            </Link>
             <button
               type="button"
               className="btn-theme-toggle"

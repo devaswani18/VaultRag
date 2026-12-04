@@ -57,7 +57,7 @@ export const AdminTrustCenterPage: React.FC = () => {
   return (
     <div className="admin-trust-center-page" data-testid="admin-trust-center">
       {/* Page Header */}
-      <div className="trust-center-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="trust-center-header page-hero-banner banner-hue-green" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.35rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
             <IconTile icon={ShieldCheck} hue="green" size={20} boxSize={42} />
